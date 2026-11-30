@@ -2,7 +2,7 @@
 alphafold3 — AlphaFold3 helpers (input → extract → pLDDT / MSA tools).
 
 Modules (open the file for full examples)
-    inputAF3.py    Build AF3 input JSON          GenerateAf3InputJson
+    inputAF3.py    Build AF3 input JSON          GenerateAf3InputJson / GenerateAf3Conditions
     extractAF3.py  MSA + templates from job      ExtractMsaTemplate
     plddtAF3.py    Mean CA pLDDT over models     PlotCAPlddt / MeanCAPlddt
     msaAF3.py      Custom MSA pack / convert      CustomMsa, MmaToA3m, BuildAf3Msa
@@ -24,7 +24,12 @@ from .extractAF3 import (
     ExtractTemplates,
     FindAf3DataJson,
 )
-from .inputAF3 import GenerateAf3InputJson, GenerateMultichainAf3InputJson
+from .inputAF3 import (
+    ConditionLabel,
+    GenerateAf3Conditions,
+    GenerateAf3InputJson,
+    GenerateMultichainAf3InputJson,
+)
 from .msaAF3 import (
     BuildAf3Msa,
     CustomMsa,
@@ -36,7 +41,9 @@ from .plddtAF3 import MeanCAPlddt, PlotCAPlddt
 
 __all__ = [
     "GenerateAf3InputJson",
+    "GenerateAf3Conditions",
     "GenerateMultichainAf3InputJson",
+    "ConditionLabel",
     "ExtractMsaTemplate",
     "ExtractMsa",
     "ExtractTemplates",
