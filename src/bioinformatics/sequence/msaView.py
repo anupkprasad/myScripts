@@ -125,7 +125,7 @@ def ViewAlignment(fastaFile: PathLike, port: int = 8050):
     except ImportError as exc:
         raise SystemExit(
             "ViewAlignment needs dash and dash-bio:\n"
-            "  conda activate ComBio && pip install dash dash-bio"
+            "  conda activate myScriptsEnv && pip install dash dash-bio"
         ) from exc
 
     path = Path(fastaFile).expanduser().resolve()

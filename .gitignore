@@ -70,9 +70,8 @@ wandb/
 *.xsc
 *.xst
 
-# Local dumps (keep README)
-backup/*
-!backup/README.md
+# Local raw data and analysis outputs
+working_dir/
 
 # Do NOT ignore repo data/ (reference structures + force fields are tracked)
 # Local analysis outputs:

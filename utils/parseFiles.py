@@ -51,8 +51,8 @@ def _requireMda():
         import MDAnalysis as mda
     except ImportError as exc:
         raise SystemExit(
-            "MDAnalysis is required. Activate ComBio, e.g.\n"
-            "  conda activate ComBio"
+            "MDAnalysis is required. Activate myScriptsEnv, e.g.\n"
+            "  conda activate myScriptsEnv"
         ) from exc
     return mda
 
@@ -95,7 +95,7 @@ def _requireBioPdb():
     except ImportError as exc:
         raise SystemExit(
             "Biopython is required to read mmCIF (MDAnalysis has no CIF topology reader).\n"
-            "  conda activate ComBio && pip install biopython"
+            "  conda activate myScriptsEnv && pip install biopython"
         ) from exc
     return MMCIFParser, PDBIO, PDBParser
 

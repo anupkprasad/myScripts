@@ -38,7 +38,7 @@ def _requireRequests():
         import requests
     except ImportError as exc:
         raise SystemExit(
-            "uniProt needs requests:\n  conda activate ComBio && pip install requests"
+            "uniProt needs requests:\n  conda activate myScriptsEnv && pip install requests"
         ) from exc
     return requests
 

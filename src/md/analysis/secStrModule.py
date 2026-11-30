@@ -283,8 +283,8 @@ def _requireMda():
         import MDAnalysis as mda
     except ImportError as exc:
         raise SystemExit(
-            "MDAnalysis is required. Activate ComBio, e.g.\n"
-            "  conda activate ComBio"
+            "MDAnalysis is required. Activate myScriptsEnv, e.g.\n"
+            "  conda activate myScriptsEnv"
         ) from exc
     return mda
 
@@ -465,8 +465,8 @@ def plotSecStrHeatmap(
         from matplotlib.ticker import MaxNLocator
     except ImportError as exc:
         raise SystemExit(
-            "matplotlib is required. Activate ComBio, e.g.\n"
-            "  conda activate ComBio"
+            "matplotlib is required. Activate myScriptsEnv, e.g.\n"
+            "  conda activate myScriptsEnv"
         ) from exc
 
     codes = np.asarray(codes)

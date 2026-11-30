@@ -72,7 +72,7 @@ Examples:
 Python module (optional, outside VMD or via TrajCluster python):
   ~/myScripts/src/md/analysis/trajClustering.py
   Heatmap of a written matrix:
-    conda activate ComBio
+    conda activate myScriptsEnv
     python ~/myScripts/src/md/analysis/trajClustering.py plot \\
         -matrix traj_clusters/rmsd_matrix.dat -out heatmap.png
 }
@@ -490,10 +490,11 @@ proc _tc_cmd_cluster {argv} {
 }
 
 proc _tc_find_python {} {
-    foreach candidate {
-        /home/anup/miniconda3/envs/ComBio/bin/python
-        /home/anup/miniconda3/bin/python
-    } {
+    set candidates [list [file join $::env(HOME) .conda envs myScriptsEnv bin python]]
+    if {[info exists ::env(CONDA_PREFIX)]} {
+        lappend candidates [file join $::env(CONDA_PREFIX) bin python]
+    }
+    foreach candidate $candidates {
         if {[file executable $candidate]} {
             return $candidate
         }

@@ -1,3 +1,4 @@
 # trash/
-Relocated unused vendors and discarded experiments.
+
+Temporary scripts, backups, and discarded code.
 Active code does not import from here.

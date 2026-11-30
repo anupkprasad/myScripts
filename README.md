@@ -18,8 +18,8 @@ docs/tutorials/       # how-to guides
 data/
   reference/          # kinase PDBs and other reference structures
   forcefields/        # GMX + NAMD parameter sets
-backup/               # local dumps (gitignored)
-trash/                # unused vendors (e.g. old pconpy)
+working_dir/          # local raw data and outputs (gitignored)
+trash/                # temporary scripts, backups, and discarded code
 experimentals/        # one-off lab scripts
 callScripts.tcl       # VMD entry → auto-loads src/md/**/*.tcl
 ```
@@ -27,7 +27,7 @@ callScripts.tcl       # VMD entry → auto-loads src/md/**/*.tcl
 ## Install
 
 ```bash
-conda activate ComBio   # or your env with MDAnalysis / matplotlib
+conda activate myScriptsEnv   # or your env with MDAnalysis / matplotlib
 cd ~/myScripts
 pip install -e .
 ```

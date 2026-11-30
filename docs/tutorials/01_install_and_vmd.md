@@ -3,7 +3,7 @@
 ## 1. Python environment
 
 ```bash
-conda activate ComBio
+conda activate myScriptsEnv
 cd ~/myScripts
 pip install -e .
 ```

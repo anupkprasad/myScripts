@@ -71,7 +71,7 @@ def _require_mda():
     except ImportError as exc:
         raise SystemExit(
             "MDAnalysis is required. Activate an env that has it, e.g.\n"
-            "  conda activate ComBio && pip install MDAnalysis scipy"
+            "  conda activate myScriptsEnv && pip install MDAnalysis scipy"
         ) from exc
     return mda, rmsd
 
@@ -216,8 +216,8 @@ def plot_rmsd_heatmap(path, outfile="rmsd_heatmap.png", vmax=None, cmap="viridis
         import matplotlib.pyplot as plt
     except ImportError as exc:
         raise SystemExit(
-            "matplotlib is required for plot. Activate ComBio, e.g.\n"
-            "  conda activate ComBio"
+            "matplotlib is required for plot. Activate myScriptsEnv, e.g.\n"
+            "  conda activate myScriptsEnv"
         ) from exc
 
     frames, matrix = read_matrix(path)

@@ -13,7 +13,7 @@ InterDomain -sel1 "resid 1 to 100" -sel2 "resid 200 to 300" -out geometry.dat
 Plot with:
 
 ```bash
-conda activate ComBio
+conda activate myScriptsEnv
 python ~/myScripts/src/md/analysis/interDomain_plot.py --help
 ```
 
