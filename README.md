@@ -19,7 +19,7 @@ data/
   reference/          # kinase PDBs and other reference structures
   forcefields/        # GMX + NAMD parameter sets
 working_dir/          # local raw data and outputs (gitignored)
-trash/                # temporary scripts, backups, and discarded code
+trash/                # temporary scripts, backups, and discarded code (gitignored)
 experimentals/        # one-off lab scripts
 callScripts.tcl       # VMD entry → auto-loads src/md/**/*.tcl
 ```

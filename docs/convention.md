@@ -101,7 +101,7 @@ Organize by **research field**, not by language.
 | `scripts/` | Thin CLI wrappers only |
 | `data/` | Reference structures and force fields |
 | `working_dir/` | Local raw data and analysis outputs (gitignored) |
-| `trash/` | Temporary scripts, backups, and discarded code |
+| `trash/` | Temporary scripts, backups, and discarded code (gitignored) |
 | `docs/` | Tutorials and this file |
 
 Immediate-run VMD snippets → `src/md/analysis/oneshot/` (not auto-loaded).

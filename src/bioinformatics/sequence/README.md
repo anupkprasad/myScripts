@@ -15,6 +15,7 @@ top docstring with purpose and examples.
 | `msaClean.py` | Filter/trim MSA + QC report | `CleanMsa` |
 | `msaView.py` | Terminal print / Dash viewer | `DisplayAlignment`, `ViewAlignment` |
 | `seqCluster.py` | HMMER domtblout → k-mer → UMAP | `ClusterByDomtblout` |
+| `kinaseMotif.py` | VAIK-K, HRD-D, DFG-D → residue numbers | `MapCatalyticResidues` |
 | `uniProt.py` | UniProt REST fetch | `GetUniprotSequence`, `SearchUniprot` |
 
 Import from the package (after `pip install -e .` or `PYTHONPATH=.../src`):

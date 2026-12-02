@@ -9,6 +9,7 @@ Modules (open file for full examples)
     msaClean.py    CleanMsa (+ QC plots)
     msaView.py     DisplayAlignment / ViewAlignment (Dash)
     seqCluster.py  ClusterByDomtblout / PlotUmap
+    kinaseMotif.py VAIK / HRD / DFG columns → structure residue numbers
     uniProt.py     GetUniprotSequence / SearchUniprot
 
 See README.md in this directory for usage examples.
@@ -37,6 +38,7 @@ from .msaStats import (
 )
 from .msaView import DisplayAlignment, SortBySimilarity, ViewAlignment
 from .phyloTree import BuildDistanceTree, DistanceFromMsa, PlotPhyloTree, WriteNewick
+from .kinaseMotif import FindCatalyticColumns, MapCatalyticResidues, WriteCatalyticResidueMap
 from .seqCluster import ClusterByDomtblout, KmerEmbedding, ParseDomtblout, PlotUmap
 from .uniProt import GetUniprotIds, GetUniprotSequence, SaveFasta, SearchUniprot
 
@@ -72,6 +74,9 @@ __all__ = [
     "ParseDomtblout",
     "KmerEmbedding",
     "PlotUmap",
+    "FindCatalyticColumns",
+    "MapCatalyticResidues",
+    "WriteCatalyticResidueMap",
     "GetUniprotSequence",
     "GetUniprotIds",
     "SearchUniprot",

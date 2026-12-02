@@ -73,6 +73,9 @@ wandb/
 # Local raw data and analysis outputs
 working_dir/
 
+# Temporary scripts, backups, and discarded code
+trash/
+
 # Do NOT ignore repo data/ (reference structures + force fields are tracked)
 # Local analysis outputs:
 output/
