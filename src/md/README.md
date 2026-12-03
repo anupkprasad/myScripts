@@ -1,12 +1,11 @@
 # MD (`src/md`)
 
-GROMACS + NAMD setup, VMD visualization/analysis, and Python trajectory tools.
+GROMACS + NAMD setup, VMD analysis, and Python trajectory tools. VMD graphics live in `src/graphics/`.
 
 | Subdir | Contents |
 |--------|----------|
 | `setup/` | Topology helpers, GMX shell pipelines (`setup/gmx/`), NAMD/VMD system build (`setup/namd/`) |
 | `analysis/` | InterDomain, TrajCluster, secStr heatmap, RMSF, gyration, waters, … (Tcl + Python) |
-| `visualization/` | VMD representations, render, play/rotate |
 | `enhanced_sampling/` | ABF / PMF Python post-processing |
 | `vmd_autoload.tcl` | Recursive Tcl loader used by `~/myScripts/callScripts.tcl` |
 

@@ -25,7 +25,7 @@ source ~/myScripts/callScripts.tcl
 Start VMD. You should see something like:
 
 ```text
-myScripts VMD: loaded N Tcl modules from src/md (+ bioinformatics)
+myScripts VMD: loaded N Tcl modules (md + graphics + bioinformatics + utils)
   ROOT=/home/you/myScripts
   DATA=.../data  REF=.../KinaseStructures
 Custom myScripts functions are integrated

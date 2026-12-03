@@ -175,26 +175,3 @@ def save_transparent_gif(images: List[Image], durations: Union[int, List[int]], 
     """
     root_frame, save_args = _create_animated_gif(images, durations)
     root_frame.save(save_file, **save_args)
-
-
-
-
-
-import os
-import glob
-import contextlib
-from PIL import Image
-
-# filepaths
-path = "/media/anupkumar/Backup Plus/simulation/Reeju/analysis_anup/4uperin/images/10_nosalt_s3/gif_530/"
-path = "/media/anup/BackupPlus/UGA/DCLK3/anup_md/DCLK3pAll/rep2/snapshots/short_movie/2nd/"
-
-im_list = []
-from natsort import natsorted
-for file in natsorted(os.listdir(path)):
-    if file.endswith(".tga"):
-        im_list.append(Image.open(path + file))
-        
-save_transparent_gif(im_list, 0.30, path + "0_output.gif")
-        
-

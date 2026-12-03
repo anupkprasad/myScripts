@@ -4,57 +4,55 @@
 # Ph.D @IITB-Monash Research Academy
 # get image of each frames for movie formations
 # get the frames in the movie
-proc snapshot {{filename ""} {dim 2000}} {
+proc Snapshot {{fileName ""} {dim 2000}} {
 	display depthcue off
-	if {$filename eq ""} {
+	if {$fileName eq ""} {
 		set frm [molinfo top get frame]
 		set f_name [lindex [split [molinfo top get name] "."] 0]
-		set filename ${f_name}_${frm}
+		set fileName ${f_name}_${frm}
 	}
-	puts $filename
-	#render POV3 $filename  povray +W$dim +H$dim -I%s -O%s.tga +X +A +FT +UA +WT8
-	render POV3 $filename \
+	puts $fileName
+	render POV3 $fileName \
     povray +W$dim +H$dim -I%s -O%s.tga \
     +A0.3 +R2 +UA +FT +WT12
-	exec convert $filename.tga $filename.png
-	exec rm -f $filename $filename.tga
+	exec convert $fileName.tga $fileName.png
+	exec rm -f $fileName $fileName.tga
 	puts "rendering finished"
 }
 
 
 # take a snapshot of the trajectory at given frames
-proc trajSnapshot {start step stop} {
+proc TrajSnapshot {start step stop {dim 2000}} {
     for {set i $start} {$i <= $stop} {incr i $step} {
         puts "Processing frame: $i"
         animate goto $i
         display update ui
-        snapshot 1000
+        Snapshot "" $dim
     }
 }
 
 
-proc snap360degree {{angleIncrement 3}} {
+proc SnapRotate {{angleIncrement 3} {dim 2000}} {
 	set frm [molinfo top get frame]
 	set f_name [lindex [split [molinfo top get name] "."] 0]
 
 	for {set i 0} {$i < 360} {incr i $angleIncrement} {
 		set angle $i
-		set filename ${f_name}_${frm}_${angle}
+		set fileName ${f_name}_${frm}_${angle}
 		puts "Taking snapshot at angle $angle"
-		snapshot 1000 $filename
+		Snapshot $fileName $dim
 		rotate y by $angleIncrement
 	}
 }
 
-proc makeRockingMovie {numframes amplitude period} {
+proc RockingMovie {nFrames amplitude period} {
 	## If amplitude = 10 → the molecule will swing +10° to one side and -10° to the other side.
 	## 50 → period (frames per full swing)
-    set molid top   ;# Use the top molecule loaded
     display resetview
     axes location off
     display projection orthographic
 
-    for {set frame 0} {$frame < $numframes} {incr frame} {
+    for {set frame 0} {$frame < $nFrames} {incr frame} {
         # Calculate sinusoidal rocking angle
         set angle [expr {$amplitude * sin(2.0 * 3.1415926 * $frame / $period)}]
 
@@ -68,4 +66,6 @@ proc makeRockingMovie {numframes amplitude period} {
     }
     puts "Rocking movie frames saved. Use ffmpeg to compile into a video."
 }
+
+puts "Render loaded: Snapshot, TrajSnapshot, SnapRotate, RockingMovie"
 

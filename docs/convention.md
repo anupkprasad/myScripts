@@ -94,15 +94,19 @@ Organize by **research field**, not by language.
 
 | Location | Use for |
 |----------|---------|
-| `src/md/` | MD setup, analysis, visualization, enhanced sampling |
+| `src/md/` | MD setup, analysis, enhanced sampling |
+| `src/graphics/` | VMD graphics Tcl, plus image/movie helpers |
 | `src/bioinformatics/` | Sequence / MSA / PyMOL / docking |
 | `src/machine_learning/` | AlphaFold3, PyRosetta |
-| `utils/` | Shared loaders & helpers (`parseFiles.*`, plotting, …) |
-| `scripts/` | Thin CLI wrappers only |
+| `src/experimentals/` | Extra lab tools that are not in a field folder yet |
+| `utils/` | Shared loaders, trajectory edits, and plot helpers (`parseFiles.*`, `trajFunctions.tcl`, …) |
+| `scripts/` | Thin CLI wrappers for the reusable tools only |
 | `data/` | Reference structures and force fields |
-| `working_dir/` | Local raw data and analysis outputs (gitignored) |
-| `trash/` | Temporary scripts, backups, and discarded code (gitignored) |
-| `docs/` | Tutorials and this file |
+| `working_dir/` | Temporary data, outputs, and task-specific scripts (gitignored) |
+| `trash/` | Discarded code you may still want on disk (gitignored) |
+| `docs/` | This convention, tutorials, and other project docs |
+
+`src/` and `scripts/` stay general. A script written for one dataset or one paper goes in `working_dir/`, not into `src/` or `scripts/`.
 
 Immediate-run VMD snippets → `src/md/analysis/oneshot/` (not auto-loaded).
 
@@ -132,10 +136,13 @@ Rules:
 
 ## 6. Autoload
 
-- `src/md/`, `src/bioinformatics/`, and top-level `utils/*.tcl` load via `vmd_autoload.tcl`.
+- `callScripts.tcl` sources `src/md/vmd_autoload.tcl`.
+- That loader sources `src/md/`, `src/graphics/`, `src/bioinformatics/`, and top-level `utils/*.tcl`.
 - New analysis tool → `src/md/analysis/myTool.tcl`.
+- New VMD graphics tool → `src/graphics/myTool.tcl`.
 - Structure loading → extend `utils/parseFiles.tcl` **and** `utils/parseFiles.py` together.
-- Do **not** edit `callScripts.tcl` for every new file.
+- Trajectory edits in VMD (align, save, wrap, secondary structure) → `utils/trajFunctions.tcl` (`Traj help`).
+- Do **not** edit `callScripts.tcl` for every new file. Restart VMD (or `source` `callScripts.tcl` again).
 
 ---
 

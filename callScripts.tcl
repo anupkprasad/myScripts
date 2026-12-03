@@ -5,7 +5,8 @@
 #   source ~/myScripts/callScripts.tcl
 #
 # Repo root is the directory of this file — works for any username / clone path.
-# Modules under src/md/**/*.tcl are auto-loaded (see src/md/vmd_autoload.tcl).
+# Tcl under src/md, src/graphics, src/bioinformatics, and utils is auto-loaded
+# (see src/md/vmd_autoload.tcl). Do not add a source line here for each new file.
 
 set pathVmdScript [file normalize [file dirname [info script]]]
 if {![file isdirectory [file join $pathVmdScript src md]]} {

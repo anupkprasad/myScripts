@@ -6,32 +6,38 @@ Naming: see [docs/convention.md](../docs/convention.md) — **lowerCamelCase** f
 
 | Path | Role |
 |------|------|
-| `parseFiles.tcl` | VMD — **`LoadStruct help`** / **`LoadAf3 help`** |
-| `parseFiles.py` | MDAnalysis — `LoadUniverse`, `LoadAf3`, … (same job as the Tcl file) |
+| `parseFiles.tcl` | VMD — **`LoadStruct help`** |
+| `trajFunctions.tcl` | VMD — **`Traj help`** (align, save, wrap, secondary structure) |
+| `parseFiles.py` | MDAnalysis — `LoadUniverse`, `LoadCifs`, `LoadPdbs` (same job as the Tcl file) |
 | `plotStyle.py`, `basicFunction.py` | Plotting / small helpers |
-| `imageMovie/` | PNG stacks → GIF/video |
 | `arialFonts/` | Bundled fonts |
+
+Image and movie helpers are in `src/graphics/imageMovie/`.
 
 ## VMD
 
 ```tcl
 LoadStruct help
 LoadStruct pdb
+LoadStruct cif -prefix seed -multimol 1
 LoadStruct xtc -top ../equilibration/min.gro -traj md.xtc
-LoadStruct af3 -rename af3_ensemble
-LoadAf3 cif
+Traj align
+Traj align -mol 1 -refmol 0 -sel "protein and name CA"
+Traj save -fmt pdb -beg 0 -end 10 -sel protein -out frame
+Traj wrap
+Traj ss
 ```
 
 ## Python
 
 ```python
-from utils.parseFiles import LoadUniverse, LoadAf3, LoadCifs
+from utils.parseFiles import LoadUniverse, LoadCifs
 
 u = LoadUniverse("top.pdb", "traj.xtc")
-u = LoadAf3("/path/to/af3_job")
+u = LoadCifs(directory=".", prefix="seed")
 ```
 
 ```bash
 python ~/myScripts/utils/parseFiles.py help
-python ~/myScripts/utils/parseFiles.py af3 -dir ./af3_job
+python ~/myScripts/utils/parseFiles.py cif -prefix seed
 ```

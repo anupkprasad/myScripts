@@ -8,20 +8,21 @@ Code is organized by **research field**, not by language. Python, Tcl, and bash 
 
 ```text
 src/
-  md/                 # setup, analysis, visualization, enhanced sampling
+  md/                 # setup, analysis, enhanced sampling
+  graphics/           # VMD graphics Tcl + image/movie helpers
   bioinformatics/     # sequence + structure (PyMOL, HexDock)
   machine_learning/   # AlphaFold3 + PyRosetta
-  myscripts/          # shared paths (ROOT, DATA, REF)
-utils/                # plotting, image→movie helpers
-scripts/              # thin CLI wrappers
-docs/tutorials/       # how-to guides
+  experimentals/      # extra lab tools not yet in a field folder
+  myscripts/          # shared paths (ROOT, DATA, REF, GRAPHICS)
+utils/                # shared loaders and plot helpers
+scripts/              # thin CLI wrappers for reusable tools
+docs/                 # convention, tutorials, project docs
 data/
   reference/          # kinase PDBs and other reference structures
   forcefields/        # GMX + NAMD parameter sets
-working_dir/          # local raw data and outputs (gitignored)
-trash/                # temporary scripts, backups, and discarded code (gitignored)
-experimentals/        # one-off lab scripts
-callScripts.tcl       # VMD entry → auto-loads src/md/**/*.tcl
+working_dir/          # temporary data and task-specific scripts (gitignored)
+trash/                # discarded code kept on disk (gitignored)
+callScripts.tcl       # VMD entry → auto-loads Tcl under src/ and utils/
 ```
 
 ## Install
@@ -55,14 +56,14 @@ source ~/myScripts/callScripts.tcl
 That loads [`src/md/vmd_autoload.tcl`](src/md/vmd_autoload.tcl), which:
 
 - sets `::myscripts::ROOT`, `::myscripts::DATA`, `refStructures`, `pathSetup`, …
-- sources core Tcl (`basicFunctions`, `trajFunctions`, `utils/parseFiles.tcl`) first
-- then auto-sources `src/md/`, `src/bioinformatics/`, and other `utils/*.tcl`
+- sources core Tcl (`basicFunctions`, `utils/trajFunctions.tcl`, `utils/parseFiles.tcl`) first
+- then auto-sources Tcl under `src/md/`, `src/graphics/`, `src/bioinformatics/`, and `utils/`
 
-**Adding a new VMD command:** put `MyTool.tcl` in `src/md/analysis/` (or extend `utils/parseFiles.tcl` for loaders) and restart VMD. Naming: [docs/convention.md](docs/convention.md).
+**Adding a new VMD command:** put `MyTool.tcl` in `src/md/analysis/`, `src/graphics/`, or `utils/` and restart VMD. Do not edit `callScripts.tcl` for each file. Naming: [docs/convention.md](docs/convention.md).
 
 ```tcl
-LoadStruct help       ;# pdb / cif / dcd / xtc / AF3
-LoadAf3 help          ;# AF3 shortcuts
+LoadStruct help       ;# pdb / cif / dcd / xtc
+Traj help             ;# align, save, wrap, secondary structure
 TrajCluster help
 InterDomain help
 ```

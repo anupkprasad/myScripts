@@ -28,6 +28,7 @@ ROOT = _find_root()
 DATA = ROOT / "data"
 REF = DATA / "reference" / "KinaseStructures"
 MD = ROOT / "src" / "md"
+GRAPHICS = ROOT / "src" / "graphics"
 BIOINFO = ROOT / "src" / "bioinformatics"
 ML = ROOT / "src" / "machine_learning"
 UTILS = ROOT / "utils"

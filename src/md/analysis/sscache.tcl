@@ -105,6 +105,7 @@ proc sscache {name index op} {
     # see if the ss data exists in the cache
     if [info exists sscache_data($index,$frame)] {
 	$sel set structure $sscache_data($index,$frame)
+	$sel delete
 	return
     }
 
@@ -112,7 +113,7 @@ proc sscache {name index op} {
     vmd_calculate_structure $index
     # save the data for next time
     set sscache_data($index,$frame) [$sel get structure]
-
+    $sel delete
     return
 }
 

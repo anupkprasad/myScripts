@@ -1,14 +1,15 @@
 # VMD auto-loader for myScripts MD Tcl modules.
 # Sourced from ~/myScripts/callScripts.tcl
 #
-# Drop new *.tcl files under src/md/ and they load on the next VMD start
-# (see excludes). Core utilities load first for dependency order.
+# Drop new *.tcl files under src/md/, src/graphics/, or src/bioinformatics/
+# and they load on the next VMD start (see excludes). Core utilities load first.
 
 namespace eval ::myscripts {
     variable ROOT
     variable DATA
     variable MD
     variable ANALYSIS
+    variable GRAPHICS
     variable VISUALIZATION
     variable SETUP
     variable BIOINFO
@@ -26,7 +27,8 @@ if {![file isdirectory [file join $::myscripts::ROOT src md]]} {
 set ::myscripts::DATA          [file join $::myscripts::ROOT data]
 set ::myscripts::MD            [file join $::myscripts::ROOT src md]
 set ::myscripts::ANALYSIS      [file join $::myscripts::MD analysis]
-set ::myscripts::VISUALIZATION [file join $::myscripts::MD visualization]
+set ::myscripts::GRAPHICS      [file join $::myscripts::ROOT src graphics]
+set ::myscripts::VISUALIZATION $::myscripts::GRAPHICS
 set ::myscripts::SETUP         [file join $::myscripts::MD setup namd]
 set ::myscripts::BIOINFO       [file join $::myscripts::ROOT src bioinformatics]
 set ::myscripts::UTILS         [file join $::myscripts::ROOT utils]
@@ -91,7 +93,7 @@ set ::myscripts::_loaded 0
 # Core MD helpers first; structure loaders live in utils/parseFiles.tcl
 set core [list \
     [file join $::myscripts::ANALYSIS basicFunctions.tcl] \
-    [file join $::myscripts::ANALYSIS trajFunctions.tcl] \
+    [file join $::myscripts::UTILS trajFunctions.tcl] \
     [file join $::myscripts::UTILS parseFiles.tcl] \
 ]
 
@@ -105,6 +107,10 @@ foreach f $core {
 
 foreach f [::myscripts::_collect_tcl $::myscripts::MD] {
     if {[lsearch -exact $core_norm $f] >= 0} { continue }
+    if {[::myscripts::source_file $f]} { incr ::myscripts::_loaded }
+}
+
+foreach f [::myscripts::_collect_tcl $::myscripts::GRAPHICS] {
     if {[::myscripts::source_file $f]} { incr ::myscripts::_loaded }
 }
 
@@ -128,6 +134,6 @@ foreach f [lsort [glob -nocomplain -directory $::myscripts::UTILS *.tcl]] {
     if {[::myscripts::source_file $norm]} { incr ::myscripts::_loaded }
 }
 
-puts "myScripts VMD: loaded $::myscripts::_loaded Tcl modules (md + bioinformatics + utils)"
+puts "myScripts VMD: loaded $::myscripts::_loaded Tcl modules (md + graphics + bioinformatics + utils)"
 puts "  ROOT=$::myscripts::ROOT"
 puts "  DATA=$::myscripts::DATA  REF=$::myscripts::REF"
