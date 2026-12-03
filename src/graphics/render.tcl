@@ -68,4 +68,10 @@ proc RockingMovie {nFrames amplitude period} {
 }
 
 puts "Render loaded: Snapshot, TrajSnapshot, SnapRotate, RockingMovie"
+if {[llength [info commands ::myscripts::Register]]} {
+    ::myscripts::Register Snapshot "Render the current view"
+    ::myscripts::Register TrajSnapshot "Render selected trajectory frames"
+    ::myscripts::Register SnapRotate "Render the view while it rotates"
+    ::myscripts::Register RockingMovie "Render a rocking movie"
+}
 

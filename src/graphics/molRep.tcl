@@ -291,3 +291,8 @@ DrawCom — draw a sphere at the center of mass
 }
 
 puts "Rep loaded. Type: Rep help    (molecules: Mol help)"
+if {[llength [info commands ::myscripts::Register]]} {
+    ::myscripts::Register Rep "Add or delete a representation on open molecules"
+    ::myscripts::Register Mol "Turn molecules on or off"
+    ::myscripts::Register DrawCom "Draw a sphere at the center of mass"
+}

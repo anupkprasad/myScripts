@@ -92,6 +92,7 @@ set ::myscripts::_loaded 0
 
 # Core MD helpers first; structure loaders live in utils/parseFiles.tcl
 set core [list \
+    [file join $::myscripts::UTILS tools.tcl] \
     [file join $::myscripts::ANALYSIS basicFunctions.tcl] \
     [file join $::myscripts::UTILS trajFunctions.tcl] \
     [file join $::myscripts::UTILS parseFiles.tcl] \
@@ -135,5 +136,6 @@ foreach f [lsort [glob -nocomplain -directory $::myscripts::UTILS *.tcl]] {
 }
 
 puts "myScripts VMD: loaded $::myscripts::_loaded Tcl modules (md + graphics + bioinformatics + utils)"
+puts "Type Tools to list the custom commands."
 puts "  ROOT=$::myscripts::ROOT"
 puts "  DATA=$::myscripts::DATA  REF=$::myscripts::REF"

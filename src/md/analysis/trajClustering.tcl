@@ -526,3 +526,6 @@ proc _tc_cmd_python {argv} {
 }
 
 puts "TrajCluster loaded. Type: TrajCluster help"
+if {[llength [info commands ::myscripts::Register]]} {
+    ::myscripts::Register TrajCluster "Cluster a trajectory by RMSD"
+}

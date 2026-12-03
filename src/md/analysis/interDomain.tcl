@@ -1313,3 +1313,6 @@ foreach _id_old {interdomain interDomainDistance interDomainAnalysis getInterfac
 unset _id_old
 
 puts "InterDomain loaded. Type: InterDomain help"
+if {[llength [info commands ::myscripts::Register]]} {
+    ::myscripts::Register InterDomain "Domain-domain geometry along a trajectory"
+}

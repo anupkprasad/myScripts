@@ -56,12 +56,13 @@ source ~/myScripts/callScripts.tcl
 That loads [`src/md/vmd_autoload.tcl`](src/md/vmd_autoload.tcl), which:
 
 - sets `::myscripts::ROOT`, `::myscripts::DATA`, `refStructures`, `pathSetup`, …
-- sources core Tcl (`basicFunctions`, `utils/trajFunctions.tcl`, `utils/parseFiles.tcl`) first
+- sources core Tcl (`utils/tools.tcl`, `basicFunctions`, `utils/trajFunctions.tcl`, `utils/parseFiles.tcl`) first
 - then auto-sources Tcl under `src/md/`, `src/graphics/`, `src/bioinformatics/`, and `utils/`
 
 **Adding a new VMD command:** put `MyTool.tcl` in `src/md/analysis/`, `src/graphics/`, or `utils/` and restart VMD. Do not edit `callScripts.tcl` for each file. Naming: [docs/convention.md](docs/convention.md).
 
 ```tcl
+Tools                 ;# list the custom commands
 LoadStruct help       ;# pdb / cif / dcd / xtc
 Traj help             ;# align, save, wrap, secondary structure
 TrajCluster help

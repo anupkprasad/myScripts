@@ -177,3 +177,6 @@ proc _labelClear {} {
 }
 
 puts "Label loaded. Type: Label help"
+if {[llength [info commands ::myscripts::Register]]} {
+    ::myscripts::Register Label "Atom labels and a time label that follows the frame"
+}

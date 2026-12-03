@@ -1,34 +1,38 @@
 # Show open molecules one at a time. Other molecules are turned off.
 #
 #   PlayMol help
-#   PlayMol
-#   PlayMol -dwell 800
-#   PlayMol -frames 1
-#   PlayMol stop
+#   PlayMol on
+#   PlayMol on -dwell 800
+#   PlayMol on -frames 1
+#   PlayMol off
 
 proc PlayMol {args} {
-    if {[llength $args] == 0} {
-        _playStart {}
-        return
-    }
-    if {[lindex $args 0] in {help -h --help}} {
+    if {[llength $args] == 0 || [lindex $args 0] in {help -h --help}} {
         _playHelp
         return
     }
-    if {[lindex $args 0] eq "stop"} {
-        set ::_playStop 1
-        puts "PlayMol: stopped"
-        return
+    set cmd [lindex $args 0]
+    set rest [lrange $args 1 end]
+    switch -exact -- $cmd {
+        on { _playStart $rest }
+        off -
+        stop {
+            _playCancel
+            puts "PlayMol: off"
+        }
+        default {
+            puts "PlayMol: unknown command '$cmd'. Type: PlayMol help"
+        }
     }
-    _playStart $args
 }
 
 proc _playHelp {} {
     puts {
 PlayMol — show one molecule at a time. All others are off.
 
-  PlayMol [-dwell <ms>] [-frames 0|1] [-framems <ms>] [-mol all|<id>|<list>]
-  PlayMol stop
+  PlayMol
+  PlayMol on [-dwell <ms>] [-frames 0|1] [-framems <ms>] [-mol all|<id>|<list>]
+  PlayMol off
   PlayMol help
 
 -dwell   milliseconds to hold a still molecule (default 800)
@@ -40,10 +44,10 @@ A molecule with one frame is shown, then the next molecule is shown.
 Use -frames 1 only when you also want to play a trajectory.
 
 Examples:
-  PlayMol
-  PlayMol -dwell 1500
-  PlayMol -frames 1 -framems 80
-  PlayMol stop
+  PlayMol on
+  PlayMol on -dwell 1500
+  PlayMol on -frames 1 -framems 80
+  PlayMol off
 }
 }
 
@@ -91,7 +95,14 @@ proc _playMolList {mol} {
     return [list $mol]
 }
 
+proc _playCancel {} {
+    set ::_playStop 1
+    after cancel _playNextMol
+    after cancel _playNextFrame
+}
+
 proc _playStart {argv} {
+    _playCancel
     array set opt [_playArgs $argv]
     if {[info exists opt(_help)]} { return }
     set mols [_playMolList $opt(mol)]
@@ -151,3 +162,6 @@ proc _playNextFrame {} {
 }
 
 puts "PlayMol loaded. Type: PlayMol help"
+if {[llength [info commands ::myscripts::Register]]} {
+    ::myscripts::Register PlayMol "Show one molecule at a time"
+}

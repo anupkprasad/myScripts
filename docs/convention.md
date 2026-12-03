@@ -142,6 +142,7 @@ Rules:
 - New VMD graphics tool → `src/graphics/myTool.tcl`.
 - Structure loading → extend `utils/parseFiles.tcl` **and** `utils/parseFiles.py` together.
 - Trajectory edits in VMD (align, save, wrap, secondary structure) → `utils/trajFunctions.tcl` (`Traj help`).
+- Register a public VMD command with `::myscripts::Register Name "short description"` so `Tools` lists it.
 - Do **not** edit `callScripts.tcl` for every new file. Restart VMD (or `source` `callScripts.tcl` again).
 
 ---

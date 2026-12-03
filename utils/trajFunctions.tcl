@@ -467,3 +467,6 @@ proc _trajSs {argv} {
 }
 
 puts "Traj loaded. Type: Traj help"
+if {[llength [info commands ::myscripts::Register]]} {
+    ::myscripts::Register Traj "Align, save, wrap, or update secondary structure"
+}

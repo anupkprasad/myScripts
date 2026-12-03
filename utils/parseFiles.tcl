@@ -228,3 +228,6 @@ proc readFileAsList {filename} {
 }
 
 puts "LoadStruct loaded. Type: LoadStruct help"
+if {[llength [info commands ::myscripts::Register]]} {
+    ::myscripts::Register LoadStruct "Load PDB, CIF, DCD, or XTC"
+}

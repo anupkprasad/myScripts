@@ -6,6 +6,7 @@ Naming: see [docs/convention.md](../docs/convention.md) — **lowerCamelCase** f
 
 | Path | Role |
 |------|------|
+| `tools.tcl` | VMD — **`Tools`** lists the custom commands |
 | `parseFiles.tcl` | VMD — **`LoadStruct help`** |
 | `trajFunctions.tcl` | VMD — **`Traj help`** (align, save, wrap, secondary structure) |
 | `parseFiles.py` | MDAnalysis — `LoadUniverse`, `LoadCifs`, `LoadPdbs` (same job as the Tcl file) |
@@ -17,6 +18,7 @@ Image and movie helpers are in `src/graphics/imageMovie/`.
 ## VMD
 
 ```tcl
+Tools
 LoadStruct help
 LoadStruct pdb
 LoadStruct cif -prefix seed -multimol 1
