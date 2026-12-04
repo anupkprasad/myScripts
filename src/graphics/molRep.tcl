@@ -55,22 +55,27 @@ Rep — add, delete, show, or hide representations
   Rep delete -sel <text> [-style <name>] [-color <name|id>] [-mol all|top|id]
   Rep delete -style <name> [-mol all|top|id]
   Rep delete -rep <index> [-mol all|top|id]
+  Rep delete -empty 1 [-mol all|top|id]
   Rep delete -all 1 [-mol all|top|id]
   Rep list   [-mol all|top|id]
-  Rep hide   [-mol all|top|id]
-  Rep show   [-mol all|top|id]
+  Rep hide   [-mol all|top|id] [-rep <index>]
+  Rep show   [-mol all|top|id] [-rep <index>]
   Rep help
 
 -mol defaults to all open molecules.
 -style examples: Licorice, NewCartoon, VDW, Lines, CPK
 -color examples: red, green, cyan, or a ColorID number, or a method such as Name
 -rep is the 0-based representation row shown by Rep list / the VMD GUI
+-empty 1 deletes reps whose style/selection text VMD reports as blank
+  (common when the GUI still shows Licorice but molinfo is empty)
 
 Examples:
   Rep add -sel "resname LI" -style Licorice -color red
   Rep delete -sel "not protein" -style Licorice
   Rep delete -style Licorice -mol all
   Rep delete -rep 1 -mol all
+  Rep delete -empty 1 -mol all
+  Rep hide -rep 1 -mol all
   Rep list -mol all
   Rep hide
   Rep show -mol top
@@ -237,11 +242,19 @@ proc _repAdd {argv} {
 proc _repInfo {molid} {
     # Read rep/selection/color together. VMD can flatten multi-word styles
     # (Licorice 0.3 10 10) into a flat token list; rebuild by known style names.
-    set nrep [molinfo $molid get numreps]
-    if {$nrep < 1} {
+    set nrep 0
+    if {[catch {set nrep [molinfo $molid get numreps]}] || $nrep < 1} {
         return {}
     }
-    lassign [molinfo $molid get {rep selection color}] rawReps rawSels rawCols
+    set rawReps {}
+    set rawSels {}
+    set rawCols {}
+    # Prefer one combined query; fall back if VMD errors on a corrupt rep slot.
+    if {[catch {lassign [molinfo $molid get {rep selection color}] rawReps rawSels rawCols}]} {
+        catch {set rawReps [molinfo $molid get rep]}
+        catch {set rawSels [molinfo $molid get selection]}
+        catch {set rawCols [molinfo $molid get color]}
+    }
     set styles [_repSplitStyles $rawReps $nrep]
     set sels [_repSplitSelections $rawSels $nrep]
     set cols [_repSplitColors $rawCols $nrep]
@@ -250,6 +263,14 @@ proc _repInfo {molid} {
         lappend rows [list $i [lindex $styles $i] [lindex $cols $i] [lindex $sels $i]]
     }
     return $rows
+}
+
+proc _repDelOne {molid i} {
+    # VMD can report numreps=2 while delrep 1 fails ("rep out of range").
+    if {[catch {mol delrep $i $molid}]} {
+        return 0
+    }
+    return 1
 }
 
 proc _repStyleNames {} {
@@ -399,46 +420,72 @@ proc _repSameSelection {molid selA selB} {
 }
 
 proc _repDelete {argv} {
-    array set opt [_repArgs $argv {sel style color mol all rep} {
+    array set opt [_repArgs $argv {sel style color mol all rep empty} {
         sel {}
         style {}
         color {}
         mol all
         all 0
         rep {}
+        empty 0
     }]
     if {[info exists opt(_help)]} { return }
-    if {$opt(sel) eq "" && $opt(style) eq "" && $opt(rep) eq "" && !$opt(all)} {
-        error "Rep delete: give -sel, -style, -rep, or -all 1. Type: Rep help"
+    if {$opt(sel) eq "" && $opt(style) eq "" && $opt(rep) eq "" \
+            && !$opt(all) && !$opt(empty)} {
+        error "Rep delete: give -sel, -style, -rep, -empty 1, or -all 1. Type: Rep help"
+    }
+    if {$opt(rep) ne "" && ![string is integer -strict $opt(rep)]} {
+        error "Rep delete: -rep must be an integer index"
     }
     set mols [_repMolList $opt(mol)]
     set removed 0
+    set failed 0
     foreach molid $mols {
-        set nrep [molinfo $molid get numreps]
+        set nrep 0
+        if {[catch {set nrep [molinfo $molid get numreps]}]} {
+            incr failed
+            continue
+        }
         for {set i [expr {$nrep - 1}]} {$i >= 0} {incr i -1} {
             set hit 0
             if {$opt(all)} {
                 set hit 1
             } elseif {$opt(rep) ne ""} {
-                if {![string is integer -strict $opt(rep)]} {
-                    error "Rep delete: -rep must be an integer index"
-                }
                 set hit [expr {$i == int($opt(rep))}]
+            } elseif {$opt(empty)} {
+                set info [_repInfo $molid]
+                if {$i < [llength $info]} {
+                    lassign [lindex $info $i] _ style _color sel
+                    set hit [expr {$style eq "" || $sel eq ""}]
+                }
             } else {
-                set hit [_repMatches $molid $i $opt(sel) $opt(style) $opt(color)]
+                if {[catch {set hit [_repMatches $molid $i $opt(sel) $opt(style) $opt(color)]}]} {
+                    set hit 0
+                }
             }
             if {$hit} {
-                mol delrep $i $molid
-                incr removed
+                if {[_repDelOne $molid $i]} {
+                    incr removed
+                } else {
+                    # Ghost rep slot: hide it so it disappears from the display.
+                    catch {mol showrep $molid $i off}
+                    incr failed
+                }
             }
         }
     }
     puts "Rep: deleted $removed representation(s)"
-    if {$removed == 0 && !$opt(all)} {
+    if {$failed} {
+        puts "Rep: $failed delete(s) failed or were hidden only (VMD rep out of range)."
+        puts "Rep: for blank second rows try:  Rep delete -empty 1 -mol all"
+        puts "Rep: or hide them with:         Rep hide -rep 1 -mol all"
+    }
+    if {$removed == 0 && !$opt(all) && !$failed} {
         puts "Rep: no match found. Inspect with: Rep list -mol $opt(mol)"
-        puts "Rep: reliable options when VMD hides the selection text:"
-        puts "  Rep delete -style Licorice -mol all"
+        puts "Rep: your list shows empty style/sel for rep 1, so try:"
+        puts "  Rep delete -empty 1 -mol all"
         puts "  Rep delete -rep 1 -mol all"
+        puts "  Rep hide -rep 1 -mol all"
     }
 }
 
@@ -451,7 +498,8 @@ proc _repList {argv} {
         return
     }
     foreach molid $mols {
-        set name [molinfo $molid get name]
+        set name "?"
+        catch {set name [molinfo $molid get name]}
         set rows [_repInfo $molid]
         puts "Rep: molecule $molid  $name  ([llength $rows] rep(s))"
         foreach row $rows {
@@ -466,16 +514,29 @@ proc _repList {argv} {
 }
 
 proc _repShowHide {argv state} {
-    array set opt [_repArgs $argv {mol} {mol all}]
+    array set opt [_repArgs $argv {mol rep} {mol all rep {}}]
     if {[info exists opt(_help)]} { return }
+    if {$opt(rep) ne "" && ![string is integer -strict $opt(rep)]} {
+        error "Rep: -rep must be an integer index"
+    }
     set mols [_repMolList $opt(mol)]
+    set n 0
     foreach molid $mols {
-        set nrep [molinfo $molid get numreps]
+        set nrep 0
+        if {[catch {set nrep [molinfo $molid get numreps]}]} {
+            continue
+        }
         for {set i 0} {$i < $nrep} {incr i} {
-            mol showrep $molid $i $state
+            if {$opt(rep) ne "" && $i != int($opt(rep))} {
+                continue
+            }
+            if {[catch {mol showrep $molid $i $state}]} {
+                continue
+            }
+            incr n
         }
     }
-    puts "Rep: representations $state for [llength $mols] molecule(s)"
+    puts "Rep: representations $state ($n rep slot(s))"
 }
 
 proc _molSet {argv state} {
