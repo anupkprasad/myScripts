@@ -149,11 +149,44 @@ def _requireBioPdb():
     return MMCIFParser, PDBIO, PDBParser
 
 
+def _assignPdbChainIds(structure) -> dict:
+    """Give every chain a one-character id so PDBIO can write the file.
+
+    mmCIF chain ids such as ``HC`` are longer than the PDB format allows.
+    Existing one-character ids are kept. A longer id is replaced by the first
+    free letter, in the order the chains appear.
+    """
+    letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+    used = set()
+    for model in structure:
+        for chain in model:
+            if len(str(chain.id)) == 1:
+                used.add(str(chain.id))
+    mapping = {}
+    for model in structure:
+        pending = []
+        for chain in list(model):
+            old = str(chain.id)
+            if len(old) <= 1:
+                continue
+            if old not in mapping:
+                letter = next(char for char in letters if char not in used)
+                used.add(letter)
+                mapping[old] = letter
+            pending.append((chain, old))
+        for chain, old in pending:
+            model.detach_child(chain.id)
+            chain.id = mapping[old]
+            model.add(chain)
+    return mapping
+
+
 def _cifToTempPdb(cifPath: Path, pdbPath: Path) -> Path:
     """Convert mmCIF → PDB for MDAnalysis (which cannot parse CIF topologies)."""
     MMCIFParser, PDBIO, _ = _requireBioPdb()
     parser = MMCIFParser(QUIET=True)
     structure = parser.get_structure(cifPath.stem, str(cifPath))
+    _assignPdbChainIds(structure)
     io = PDBIO()
     io.set_structure(structure)
     pdbPath.parent.mkdir(parents=True, exist_ok=True)
@@ -162,12 +195,14 @@ def _cifToTempPdb(cifPath: Path, pdbPath: Path) -> Path:
 
 
 def _coordsFromPath(path: Path) -> np.ndarray:
-    """Atomic coordinates (nAtoms, 3) from PDB or CIF."""
+    """Atomic coordinates (nAtoms, 3) from PDB or CIF.
+
+    CIF coordinates are read back from the same PDB conversion used as the
+    topology, so the atom order matches the Universe.
+    """
     if _isCif(path):
-        MMCIFParser, _, _ = _requireBioPdb()
-        parser = MMCIFParser(QUIET=True)
-        structure = parser.get_structure(path.stem, str(path))
-        return np.asarray([a.coord for a in structure.get_atoms()], dtype=np.float32)
+        universe = _universeFromStructureFile(path)
+        return np.asarray(universe.atoms.positions, dtype=np.float32)
     mda = _requireMda()
     u = mda.Universe(str(path))
     return np.asarray(u.atoms.positions, dtype=np.float32)
@@ -204,7 +239,7 @@ def _coordsFromStructures(paths: Sequence[Path]) -> tuple:
     template = _universeFromStructureFile(paths[0])
     nAtoms = template.atoms.n_atoms
     frames = np.empty((len(paths), nAtoms, 3), dtype=np.float32)
-    frames[0] = _coordsFromPath(paths[0])
+    frames[0] = np.asarray(template.atoms.positions, dtype=np.float32)
     if frames[0].shape[0] != nAtoms:
         raise ValueError(
             f"atom count mismatch between topology and coords for {paths[0]}"

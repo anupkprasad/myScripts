@@ -10,7 +10,7 @@ top docstring with purpose and examples.
 |------|------|----------|
 | `msaIO.py` | Read/write/convert FASTA, A3M, CMA | `LoadMsa`, `WriteMsa`, `A3mToFasta`, `CmaToFasta` |
 | `msaStats.py` | Column stats + profile plots | `ColumnConservation`, `PlotConservation`, `PlotEntropy` |
-| `msaPlot.py` | Colored MSA figure + conservation strip | `PlotMsa` |
+| `msaPlot.py` | Colored MSA figure + conservation strip | `PlotMsa`, `PlotMsaWindows` |
 | `phyloTree.py` | Distance tree (NJ / UPGMA) | `PlotPhyloTree`, `BuildDistanceTree` |
 | `msaClean.py` | Filter/trim MSA + QC report | `CleanMsa` |
 | `msaView.py` | Terminal print / Dash viewer | `DisplayAlignment`, `ViewAlignment` |

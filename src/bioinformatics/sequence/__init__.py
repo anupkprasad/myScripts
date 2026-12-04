@@ -4,7 +4,7 @@ sequence — MSA I/O, cleaning, stats/conservation, viewing, clustering, UniProt
 Modules (open file for full examples)
     msaIO.py       LoadMsa / WriteMsa / A3mToFasta / CmaToFasta
     msaStats.py    ColumnConservation / PlotConservation / PlotEntropy
-    msaPlot.py     PlotMsa (colored MSA + conservation strip)
+    msaPlot.py     PlotMsa / PlotMsaWindows (colored MSA, windows on chosen columns)
     phyloTree.py   BuildDistanceTree / PlotPhyloTree
     msaClean.py    CleanMsa (+ QC plots)
     msaView.py     DisplayAlignment / ViewAlignment (Dash)
@@ -23,7 +23,7 @@ Typical flow for MSA / conservation
 
 from .msaClean import CleanMsa, FilterByCoverage, RemoveParalogs, TrimGappyColumns
 from .msaIO import A3mToFasta, CmaToFasta, LoadMsa, MultiToSingleLineFasta, WriteMsa
-from .msaPlot import PlotMsa
+from .msaPlot import PlotMsa, PlotMsaWindows
 from .msaStats import (
     ColumnConservation,
     ColumnEntropy,
@@ -59,6 +59,7 @@ __all__ = [
     "PlotSeqIdMatrix",
     "PlotColumnProfile",
     "PlotMsa",
+    "PlotMsaWindows",
     "BuildDistanceTree",
     "DistanceFromMsa",
     "PlotPhyloTree",

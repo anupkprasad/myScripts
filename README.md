@@ -64,7 +64,8 @@ That loads [`src/md/vmd_autoload.tcl`](src/md/vmd_autoload.tcl), which:
 ```tcl
 Tools                 ;# list the custom commands
 LoadStruct help       ;# pdb / cif / dcd / xtc
-Traj help             ;# align, save, wrap, secondary structure
+Align help            ;# fit to a frame, an average, or another molecule
+Traj help             ;# save, wrap, secondary structure
 TrajCluster help
 InterDomain help
 ```

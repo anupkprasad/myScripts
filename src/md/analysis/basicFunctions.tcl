@@ -4,15 +4,7 @@
 # anupkprasad121@gmail.com
 # Ph.D @IITB-Monash Research Academy
 
-proc alignMultiMolid {{molid_refid 0} {molid_align top} {sel "protein and backbone"}} {
-	### mol_align : the molids which are to be aligned
-	set sel0 [atomselect $molid_refid $sel]
-	foreach al $molid_align {
-		set sel1 [atomselect $al $sel]
-		set M [measure fit $sel1 $sel0]
-		$sel1 move $M
-	}
-}
+# Alignment of one or two molecules is Align. Type: Align help
 
 proc getSequence {{molid top} {selection "protein"} {NH2_check "No"}} {
 	set aa_triple { ALA CYS ASP GLU PHE GLY HIS ILE LYS LEU MET ASN PRO GLN ARG SER THR VAL TRP TYR HSE} ; ### HSE alias for HIS

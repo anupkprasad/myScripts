@@ -371,6 +371,63 @@ def scatter(table, x, y, outfile=None, color="frame", title=None, ax=None):
     return ax
 
 
+def ScatterDensity(
+    table,
+    x="distance_A",
+    y="dihedral_deg",
+    outfile=None,
+    highlight=None,
+    highlightLabel=None,
+    title=None,
+):
+    """Scatter of two columns with a density contour underneath.
+
+    ``highlight`` is a frame number drawn on top of the cloud. The contour is
+    a Gaussian kernel density of the same points.
+    """
+    from scipy.stats import gaussian_kde
+
+    data = _as_table(table)
+    for name in (x, y):
+        if name not in data.columns:
+            raise ValueError(f"column '{name}' not in table: {list(data.columns)}")
+    xs = data[x].to_numpy(dtype=float)
+    ys = data[y].to_numpy(dtype=float)
+    fig, ax = plt.subplots(figsize=(6.6, 5.2))
+    padX = max(0.05 * (xs.max() - xs.min()), 0.2)
+    padY = max(0.05 * (ys.max() - ys.min()), 1.0)
+    gridX = np.linspace(xs.min() - padX, xs.max() + padX, 160)
+    gridY = np.linspace(ys.min() - padY, ys.max() + padY, 160)
+    meshX, meshY = np.meshgrid(gridX, gridY)
+    samples = np.vstack([xs, ys])
+    if len(xs) >= 3 and np.std(xs) > 0 and np.std(ys) > 0:
+        density = gaussian_kde(samples)(np.vstack([meshX.ravel(), meshY.ravel()]))
+        density = density.reshape(meshX.shape)
+        ax.contourf(meshX, meshY, density, levels=12, cmap="Blues")
+        ax.contour(meshX, meshY, density, levels=12, colors="k", linewidths=0.3)
+    ax.scatter(xs, ys, s=16, c="#d62728", linewidths=0, alpha=0.8, zorder=3)
+    if highlight is not None and "frame" in data.columns:
+        picked = data.loc[data["frame"] == int(highlight)]
+        if not picked.empty:
+            px = float(picked[x].iloc[0])
+            py = float(picked[y].iloc[0])
+            if highlightLabel is None and "model" in picked.columns:
+                highlightLabel = str(picked["model"].iloc[0])
+            if highlightLabel is None:
+                highlightLabel = f"frame {int(highlight)}"
+            ax.scatter(
+                px, py, s=160, marker="*", c="#ff7f0e", zorder=4,
+                label=highlightLabel,
+            )
+            ax.legend(loc="upper right", frameon=True)
+    ax.set_xlabel(label_of(x))
+    ax.set_ylabel(label_of(y))
+    ax.set_title(title or f"{label_of(y)} vs {label_of(x)}")
+    fig.tight_layout()
+    _finish(fig, outfile)
+    return ax
+
+
 def scatter_com_angle(data, angle=None, outfile=None, color="frame", title=None):
     """
     Scatter of COM–COM distance against the angle between principal axes.

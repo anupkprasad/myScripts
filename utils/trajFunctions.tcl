@@ -1,4 +1,5 @@
-# trajFunctions.tcl — edit a trajectory already loaded in VMD (utils/)
+# trajFunctions.tcl — save, wrap, or update secondary structure in VMD (utils/)
+# Alignment is utils/align.tcl (Align).
 #
 # Public entry: Traj
 #   Traj help
@@ -17,7 +18,9 @@ proc Traj {args} {
         return
     }
     switch -exact -- $cmd {
-        align { _trajAlign $rest }
+        align {
+            puts "Traj align has moved. Type: Align help"
+        }
         save  { _trajSave $rest }
         wrap  { _trajWrap $rest }
         ss    { _trajSs $rest }
@@ -30,30 +33,18 @@ proc Traj {args} {
 
 proc _trajHelp {} {
     puts {
-Traj — align, save, wrap, or update secondary structure
+Traj — save, wrap, or update secondary structure
+
+Alignment is a separate command. Type: Align help
 
 Usage:
   Traj <command> [options]
   Traj help
 
 Commands:
-  align   Fit a trajectory onto a frame, an average structure, or another molecule
   save    Write a frame range as PDB files, or as one DCD / XTC / TRR
   wrap    Put each frame back in the box (PBC visualization)
   ss      Update protein secondary structure as the frame changes
-
-align options:
-  -mol <id|top>     molecule to move (default: top)
-  -sel <text>       atoms used for the fit (default: protein).
-                    The whole molecule is moved.
-  -ref frame|average
-                    frame = one frame (default). average = mean structure.
-  -frame <n>        reference frame (default: 0, the first frame)
-  -refmol <id|top>  fit -mol onto this other molecule
-  -refsel <text>    atoms on -refmol (default: the same text as -sel)
-  -mode each|once   each = every frame fitted to the reference (default)
-                    once = place frame 0 on the reference, then fit later
-                    frames onto that placed frame. Two molecules only.
 
 save options:
   -fmt pdb|dcd|xtc|trr
@@ -77,11 +68,6 @@ ss options:
   -fill 1|0         1 = walk every frame now and store the structure
 
 Examples:
-  Traj align
-  Traj align -frame 50
-  Traj align -ref average -sel "protein and name CA"
-  Traj align -mol 1 -refmol 0
-  Traj align -mol 1 -refmol 0 -sel "protein and name CA" -mode once
   Traj save -fmt pdb -beg 0 -end 10 -sel protein -out frame
   Traj save -fmt dcd -out traj.dcd
   Traj save -fmt xtc -skip 10 -out traj.xtc
@@ -160,184 +146,6 @@ proc _trajFrames {mol beg end skip} {
         lappend frames $i
     }
     return $frames
-}
-
-proc _trajFitCheck {fit refSel} {
-    set nFit [$fit num]
-    set nRef [$refSel num]
-    if {$nFit == 0 || $nRef == 0} {
-        error "Traj align: the selection is empty. Check -sel (and -refsel)."
-    }
-    if {$nFit != $nRef} {
-        error "Traj align: fit selection has $nFit atoms and the reference has $nRef. Use the same atoms on both, for example \"protein and name CA\"."
-    }
-}
-
-proc _trajFitFrames {mol seltext refSel} {
-    set fit [atomselect $mol $seltext]
-    set moved [atomselect $mol all]
-    if {[catch {_trajFitCheck $fit $refSel} err]} {
-        $fit delete
-        $moved delete
-        error $err
-    }
-    set n [molinfo $mol get numframes]
-    for {set i 0} {$i < $n} {incr i} {
-        $fit frame $i
-        $moved frame $i
-        if {[catch {set matrix [measure fit $fit $refSel]} err]} {
-            $fit delete
-            $moved delete
-            error "Traj align: fit failed ($err). The selections must be the same atoms in the same order. Try -sel \"protein and name CA\"."
-        }
-        $moved move $matrix
-    }
-    $fit delete
-    $moved delete
-    return $n
-}
-
-proc _trajAverageRef {mol seltext frame} {
-    set n [molinfo $mol get numframes]
-    set last [expr {$n - 1}]
-    if {$frame < 0 || $frame > $last} {
-        error "Traj align: -frame $frame is outside 0-$last"
-    }
-    set ref [atomselect $mol $seltext frame $frame]
-    if {[catch {_trajFitFrames $mol $seltext $ref} err]} {
-        $ref delete
-        error $err
-    }
-    $ref delete
-    set fit [atomselect $mol $seltext]
-    set average [measure avpos $fit]
-    $fit frame 0
-    set handle [file tempfile tmpPath]
-    close $handle
-    set pdbPath ${tmpPath}.pdb
-    $fit writepdb $pdbPath
-    $fit delete
-    set prevTop [molinfo top]
-    set refmol [mol new $pdbPath type pdb waitfor all]
-    file delete -force $pdbPath $tmpPath
-    mol off $refmol
-    mol top $prevTop
-    set refSel [atomselect $refmol all]
-    $refSel set {x y z} $average
-    return [list $refmol $refSel]
-}
-
-proc _trajAlign {argv} {
-    array set opt [_trajArgs $argv {mol sel ref frame refmol refsel mode} {
-        mol top
-        sel protein
-        ref frame
-        frame 0
-        refmol {}
-        refsel {}
-        mode each
-    }]
-    if {[info exists opt(_help)]} { return }
-    if {$opt(ref) ni {frame average}} {
-        error "Traj align: -ref must be frame or average"
-    }
-    if {$opt(mode) ni {each once}} {
-        error "Traj align: -mode must be each or once"
-    }
-    if {![string is integer -strict $opt(frame)] || $opt(frame) < 0} {
-        error "Traj align: -frame must be a frame index >= 0"
-    }
-    set mol [_trajMol $opt(mol)]
-    set seltext $opt(sel)
-    if {$opt(refsel) eq ""} {
-        set refseltext $seltext
-    } else {
-        set refseltext $opt(refsel)
-    }
-
-    if {$opt(refmol) eq ""} {
-        if {$opt(mode) eq "once"} {
-            error "Traj align: -mode once needs -refmol. On one molecule use -ref frame or -ref average."
-        }
-        set last [expr {[molinfo $mol get numframes] - 1}]
-        if {$opt(frame) > $last} {
-            error "Traj align: -frame $opt(frame) is outside 0-$last"
-        }
-        if {$opt(ref) eq "frame"} {
-            set ref [atomselect $mol $seltext frame $opt(frame)]
-            set n [_trajFitFrames $mol $seltext $ref]
-            $ref delete
-            puts "Traj align: mol $mol fitted to frame $opt(frame) ($n frames, \"$seltext\")"
-            return
-        }
-        set built [_trajAverageRef $mol $seltext $opt(frame)]
-        set refmol [lindex $built 0]
-        set ref [lindex $built 1]
-        set n [_trajFitFrames $mol $seltext $ref]
-        $ref delete
-        mol delete $refmol
-        puts "Traj align: mol $mol fitted to its average structure ($n frames, \"$seltext\")"
-        return
-    }
-
-    set refmol [_trajMol $opt(refmol)]
-    set refHolder ""
-    if {$opt(ref) eq "average"} {
-        set built [_trajAverageRef $refmol $refseltext $opt(frame)]
-        set refHolder [lindex $built 0]
-        set ref [lindex $built 1]
-        set refLabel "the average of mol $refmol"
-    } else {
-        set last [expr {[molinfo $refmol get numframes] - 1}]
-        if {$opt(frame) > $last} {
-            error "Traj align: -frame $opt(frame) is outside 0-$last on molecule $refmol"
-        }
-        set ref [atomselect $refmol $refseltext frame $opt(frame)]
-        set refLabel "frame $opt(frame) of mol $refmol"
-    }
-
-    if {[catch {
-        if {$opt(mode) eq "each"} {
-            set n [_trajFitFrames $mol $seltext $ref]
-        } else {
-            set fit0 [atomselect $mol $seltext frame 0]
-            set moved0 [atomselect $mol all frame 0]
-            if {[catch {_trajFitCheck $fit0 $ref} err]} {
-                $fit0 delete
-                $moved0 delete
-                error $err
-            }
-            if {[catch {set matrix [measure fit $fit0 $ref]} err]} {
-                $fit0 delete
-                $moved0 delete
-                error "Traj align: fit failed ($err). Try -sel \"protein and name CA\"."
-            }
-            $moved0 move $matrix
-            $moved0 delete
-            set n [molinfo $mol get numframes]
-            for {set i 1} {$i < $n} {incr i} {
-                set fit [atomselect $mol $seltext frame $i]
-                set moved [atomselect $mol all frame $i]
-                if {[catch {set matrix [measure fit $fit $fit0]} err]} {
-                    $fit delete
-                    $moved delete
-                    $fit0 delete
-                    error "Traj align: fit failed on frame $i ($err)."
-                }
-                $moved move $matrix
-                $fit delete
-                $moved delete
-            }
-            $fit0 delete
-        }
-    } err]} {
-        catch {$ref delete}
-        if {$refHolder ne ""} { catch {mol delete $refHolder} }
-        error $err
-    }
-    $ref delete
-    if {$refHolder ne ""} { mol delete $refHolder }
-    puts "Traj align: mol $mol fitted to $refLabel ($n frames, -mode $opt(mode), \"$seltext\")"
 }
 
 proc _trajSave {argv} {
@@ -468,5 +276,5 @@ proc _trajSs {argv} {
 
 puts "Traj loaded. Type: Traj help"
 if {[llength [info commands ::myscripts::Register]]} {
-    ::myscripts::Register Traj "Align, save, wrap, or update secondary structure"
+    ::myscripts::Register Traj "Save frames, wrap a trajectory, or update secondary structure"
 }

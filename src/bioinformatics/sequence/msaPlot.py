@@ -8,6 +8,7 @@ When to use
 
 Public API
     PlotMsa(records, outFile=..., maxSeqs=40, queryId=None, showConservation=True)
+    PlotMsaWindows(records, columns, outFile=..., flank=5, titles=None)
 
 Example
     from bioinformatics.sequence import LoadMsa, PlotMsa
@@ -201,6 +202,118 @@ def PlotMsa(
     fig.savefig(outPath, dpi=dpi, bbox_inches="tight")
     plt.close(fig)
     print(f"msaPlot: wrote {outPath} ({nSeq} × {nCol})")
+    return outPath
+
+
+def _textOn(rgb: tuple) -> str:
+    luminance = 0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2]
+    return "white" if luminance < 0.55 else "#222222"
+
+
+def PlotMsaWindows(
+    records: Sequence,
+    columns: Sequence[int],
+    outFile: PathLike = "msa_windows.png",
+    flank: int = 5,
+    titles: Optional[Sequence[str]] = None,
+    dpi: int = 160,
+):
+    """
+    Draw a short window around each 1-based alignment column.
+
+    The named column is boxed so a catalytic residue can be read down the
+    alignment without plotting every column of a long MSA.
+    """
+    import matplotlib.pyplot as plt
+    from matplotlib.patches import Rectangle
+
+    if not records:
+        raise ValueError("empty alignment")
+    if not columns:
+        raise ValueError("no columns to plot")
+
+    seqs = [str(rec.seq).upper() for rec in records]
+    nCol = len(seqs[0])
+    if any(len(seq) != nCol for seq in seqs):
+        raise ValueError("records are not a rectangular alignment")
+    nSeq = len(seqs)
+    nWin = len(columns)
+    if titles is None:
+        titles = [f"column {col}" for col in columns]
+    if len(titles) != nWin:
+        raise ValueError("titles must match columns")
+
+    fig, axes = plt.subplots(
+        1,
+        nWin,
+        figsize=(3.4 * nWin + 1.6, max(4.5, 0.32 * nSeq + 1.3)),
+        squeeze=False,
+    )
+    axes = axes[0]
+    for ax, center, title in zip(axes, columns, titles):
+        if not 1 <= int(center) <= nCol:
+            raise ValueError(f"column {center} is outside 1..{nCol}")
+        start = max(0, int(center) - 1 - flank)
+        stop = min(nCol, int(center) + flank)
+        width = stop - start
+        window = [seq[start:stop] for seq in seqs]
+        rgb = np.ones((nSeq, width, 3), dtype=float)
+        for row, seq in enumerate(window):
+            for col, aa in enumerate(seq):
+                rgb[row, col] = _hexToRgb(_AA_COLORS.get(aa, "#ffffff"))
+        ax.imshow(rgb, aspect="equal", interpolation="nearest", origin="upper")
+        for row, seq in enumerate(window):
+            for col, aa in enumerate(seq):
+                shown = "" if aa in "-." else aa
+                if not shown:
+                    continue
+                ax.text(
+                    col,
+                    row,
+                    shown,
+                    ha="center",
+                    va="center",
+                    fontsize=8,
+                    color=_textOn(tuple(rgb[row, col])),
+                    fontfamily="DejaVu Sans",
+                )
+        boxCol = int(center) - 1 - start
+        ax.add_patch(
+            Rectangle(
+                (boxCol - 0.5, -0.5),
+                1,
+                nSeq,
+                fill=False,
+                edgecolor="#111111",
+                linewidth=2.4,
+                zorder=4,
+            )
+        )
+        ax.set_title(title, fontsize=12, pad=8)
+        ax.set_xticks(range(width))
+        tickLabels = ax.set_xticklabels(
+            [str(start + i + 1) for i in range(width)], fontsize=8, rotation=45, ha="right"
+        )
+        tickLabels[boxCol].set_fontweight("bold")
+        tickLabels[boxCol].set_color("#111111")
+        tickLabels[boxCol].set_fontsize(10)
+        ax.set_xlabel("alignment column", fontsize=10)
+        ax.set_yticks(range(nSeq))
+        if ax is axes[0]:
+            ax.set_yticklabels([rec.id for rec in records], fontsize=9)
+        else:
+            ax.set_yticklabels([])
+        ax.tick_params(length=0)
+        for spine in ax.spines.values():
+            spine.set_visible(False)
+    fig.tight_layout()
+    outPath = Path(outFile).expanduser().resolve()
+    outPath.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(outPath, dpi=dpi, bbox_inches="tight")
+    if outPath.suffix.lower() == ".png":
+        fig.savefig(outPath.with_suffix(".svg"), bbox_inches="tight")
+    plt.close(fig)
+    print(f"msaPlot: wrote {outPath} ({nWin} windows, {nSeq} sequences)")
     return outPath
 
 

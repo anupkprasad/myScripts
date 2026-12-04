@@ -8,7 +8,9 @@ Naming: see [docs/convention.md](../docs/convention.md) — **lowerCamelCase** f
 |------|------|
 | `tools.tcl` | VMD — **`Tools`** lists the custom commands |
 | `parseFiles.tcl` | VMD — **`LoadStruct help`** |
-| `trajFunctions.tcl` | VMD — **`Traj help`** (align, save, wrap, secondary structure) |
+| `align.tcl` | VMD — **`Align help`** (frame, average, or another molecule) |
+| `align.py` | MDAnalysis — `Align` (same job as `align.tcl`) |
+| `trajFunctions.tcl` | VMD — **`Traj help`** (save, wrap, secondary structure) |
 | `parseFiles.py` | MDAnalysis — `LoadUniverse`, `LoadCifs`, `LoadPdbs` (same job as the Tcl file) |
 | `plotStyle.py`, `basicFunction.py` | Plotting / small helpers |
 | `arialFonts/` | Bundled fonts |
@@ -23,8 +25,9 @@ LoadStruct help
 LoadStruct pdb
 LoadStruct cif -prefix seed -multimol 1
 LoadStruct xtc -top ../equilibration/min.gro -traj md.xtc
-Traj align
-Traj align -mol 1 -refmol 0 -sel "protein and name CA"
+Align frame
+Align average -sel "protein and name CA"
+Align mol -mol 1 -refmol 0 -sel "protein and name CA"
 Traj save -fmt pdb -beg 0 -end 10 -sel protein -out frame
 Traj wrap
 Traj ss
@@ -34,12 +37,15 @@ Traj ss
 
 ```python
 from utils.parseFiles import LoadUniverse, LoadCifs
+from utils.align import Align
 
 u = LoadUniverse("top.pdb", "traj.xtc")
+Align(u, sel="protein and name CA", ref="average")
 u = LoadCifs(directory=".", prefix="seed")
 ```
 
 ```bash
 python ~/myScripts/utils/parseFiles.py help
 python ~/myScripts/utils/parseFiles.py cif -prefix seed
+python ~/myScripts/utils/align.py -top top.pdb -traj traj.xtc -ref average -sel "protein and name CA" -out aligned.xtc
 ```

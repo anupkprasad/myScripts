@@ -27,6 +27,10 @@ Public API
     InterDomain(universe, command, sel1, sel2, ...)
     DomainDistance, DomainCenters, DomainAngle, DomainDihedral, DomainGeometry
     DomainInterface, GeometCluster, RmsdCluster, ReadGeometry
+    HighDensityFrame(table)         model closest to the busiest COM/dihedral cell
+
+Fit the universe before calling this module. That step lives in
+``utils.align.Align`` (``ref="average"`` or ``ref="frame"``).
 
 ``InterDomain`` does not open files. Pass a Universe you already built:
 an MD trajectory from ``LoadUniverse``, or an AF3 ensemble from ``LoadAf3``
@@ -381,7 +385,16 @@ def DomainCenters(universe, sel1: str, sel2: str, first: int = 0, last: Union[in
     return table
 
 
-def _geometryRows(universe, ag1, ag2, frames: Sequence[int], withAxes: bool):
+def _geometryRows(universe, ag1, ag2, frames: Sequence[int], withAxes: bool, axisReference: str = "previous"):
+    """``axisReference`` is ``previous`` for a trajectory, or ``first`` for independent models.
+
+    A principal axis has no head or tail. ``previous`` follows the frame before
+    this one, which is right for a continuous trajectory. ``first`` keeps every
+    frame in the same direction as the first analyzed frame, which is right
+    after an ensemble has been fit to one average structure.
+    """
+    if axisReference not in {"previous", "first"}:
+        raise ValueError("axisReference must be 'previous' or 'first'")
     records = []
     prev1 = None
     prev2 = None
@@ -397,7 +410,8 @@ def _geometryRows(universe, ag1, ag2, frames: Sequence[int], withAxes: bool):
         }
         if withAxes:
             axis1, axis2 = _axes(ag1, ag2, prev1, prev2)
-            prev1, prev2 = axis1, axis2
+            if axisReference == "previous" or prev1 is None:
+                prev1, prev2 = axis1, axis2
             row["axis_angle_deg"] = AxisAngle(axis1, axis2)
             row["dihedral_deg"] = AxisDihedral(axis1, axis2, com1, com2)
             if np.isnan(row["dihedral_deg"]):
@@ -406,11 +420,11 @@ def _geometryRows(universe, ag1, ag2, frames: Sequence[int], withAxes: bool):
     return records
 
 
-def DomainAngle(universe, sel1: str, sel2: str, first: int = 0, last: Union[int, str] = "end", stride: int = 1, outPath: Optional[PathLike] = None) -> pd.DataFrame:
+def DomainAngle(universe, sel1: str, sel2: str, first: int = 0, last: Union[int, str] = "end", stride: int = 1, outPath: Optional[PathLike] = None, axisReference: str = "previous") -> pd.DataFrame:
     """Smaller angle between the first principal axes, in degrees."""
     ag1, ag2 = _selectPair(universe, sel1, sel2, 3)
     frames = _framesOf(universe, first, last, stride)
-    records = _geometryRows(universe, ag1, ag2, frames, withAxes=True)
+    records = _geometryRows(universe, ag1, ag2, frames, withAxes=True, axisReference=axisReference)
     angleRows = [{"frame": row["frame"], "axis_angle_deg": row["axis_angle_deg"]} for row in records]
     table = pd.DataFrame.from_records(angleRows)
     if outPath is not None:
@@ -427,11 +441,11 @@ def DomainAngle(universe, sel1: str, sel2: str, first: int = 0, last: Union[int,
     return table
 
 
-def DomainDihedral(universe, sel1: str, sel2: str, first: int = 0, last: Union[int, str] = "end", stride: int = 1, outPath: Optional[PathLike] = None) -> pd.DataFrame:
+def DomainDihedral(universe, sel1: str, sel2: str, first: int = 0, last: Union[int, str] = "end", stride: int = 1, outPath: Optional[PathLike] = None, axisReference: str = "previous") -> pd.DataFrame:
     """Signed twist of the first principal axes about the COM–COM vector."""
     ag1, ag2 = _selectPair(universe, sel1, sel2, 3)
     frames = _framesOf(universe, first, last, stride)
-    records = _geometryRows(universe, ag1, ag2, frames, withAxes=True)
+    records = _geometryRows(universe, ag1, ag2, frames, withAxes=True, axisReference=axisReference)
     dihedralRows = [{"frame": row["frame"], "dihedral_deg": row["dihedral_deg"]} for row in records]
     table = pd.DataFrame.from_records(dihedralRows)
     if outPath is not None:
@@ -454,11 +468,17 @@ _GEOMETRY_COLUMNS = [
 ]
 
 
-def DomainGeometry(universe, sel1: str, sel2: str, first: int = 0, last: Union[int, str] = "end", stride: int = 1, outPath: Optional[PathLike] = None) -> pd.DataFrame:
-    """COM coordinates, COM–COM distance, axis angle, and dihedral for each frame."""
+def DomainGeometry(universe, sel1: str, sel2: str, first: int = 0, last: Union[int, str] = "end", stride: int = 1, outPath: Optional[PathLike] = None, axisReference: str = "previous") -> pd.DataFrame:
+    """COM coordinates, COM–COM distance, axis angle, and dihedral for each frame.
+
+    ``axisReference="first"`` keeps both principal axes pointing the same way
+    as in the first frame. Use that for independent models. The default
+    ``"previous"`` follows the preceding frame and is the right choice for a
+    continuous trajectory.
+    """
     ag1, ag2 = _selectPair(universe, sel1, sel2, 3)
     frames = _framesOf(universe, first, last, stride)
-    records = _geometryRows(universe, ag1, ag2, frames, withAxes=True)
+    records = _geometryRows(universe, ag1, ag2, frames, withAxes=True, axisReference=axisReference)
     table = pd.DataFrame.from_records(records, columns=_GEOMETRY_COLUMNS)
     if outPath is not None:
         _writeTable(
@@ -468,6 +488,7 @@ def DomainGeometry(universe, sel1: str, sel2: str, first: int = 0, last: Union[i
                 ("units", "Angstrom"),
                 ("axis_angle_deg", "smaller angle between first principal axes, 0-90"),
                 ("dihedral_deg", "signed twist about COM-COM, -180 to 180"),
+                ("axis_reference", axisReference),
             ]),
             _GEOMETRY_COLUMNS,
             records,
@@ -776,16 +797,80 @@ def GeometCluster(
     return summary, membership
 
 
-def _fitSel2(sel1Positions: np.ndarray, reference: np.ndarray, sel2Positions: np.ndarray) -> np.ndarray:
-    """Move sel2 by the rotation that fits sel1 onto ``reference``."""
+def _fitTransform(mobilePositions: np.ndarray, reference: np.ndarray):
+    """Rotation and centers that fit ``mobilePositions`` onto ``reference``."""
     _, rotationMatrix, _ = _requireMda()
-    mobile = np.asarray(sel1Positions, dtype=np.float64)
+    mobile = np.asarray(mobilePositions, dtype=np.float64)
     ref = np.asarray(reference, dtype=np.float64)
     mobileCenter = mobile.mean(axis=0)
     refCenter = ref.mean(axis=0)
     rotation, _ = rotationMatrix(mobile - mobileCenter, ref - refCenter)
+    return rotation, mobileCenter, refCenter
+
+
+def _fitSel2(sel1Positions: np.ndarray, reference: np.ndarray, sel2Positions: np.ndarray) -> np.ndarray:
+    """Move sel2 by the rotation that fits sel1 onto ``reference``."""
+    rotation, mobileCenter, refCenter = _fitTransform(sel1Positions, reference)
     coords = np.asarray(sel2Positions, dtype=np.float64)
     return (coords - mobileCenter) @ rotation.T + refCenter
+
+
+def HighDensityFrame(
+    table: pd.DataFrame,
+    x: str = "distance_A",
+    y: str = "dihedral_deg",
+    xBins: int = 8,
+    yBins: int = 8,
+) -> dict:
+    """Frame closest to the mean of the most populated grid cell.
+
+    ``y`` is treated as a circular angle in degrees. The circle is rotated so
+    the largest empty gap lies on the branch cut, then the values are binned.
+    """
+    if xBins < 1 or yBins < 1:
+        raise ValueError("bin counts must be positive")
+    if x not in table.columns or y not in table.columns:
+        raise ValueError(f"table needs columns {x} and {y}")
+    work = table.dropna(subset=[x, y]).reset_index(drop=True)
+    if work.empty:
+        raise ValueError("no rows to bin")
+    xs = work[x].to_numpy(dtype=float)
+    ys = work[y].to_numpy(dtype=float)
+    order = np.sort(np.mod(ys + 180.0, 360.0))
+    gaps = np.diff(order, append=order[0] + 360.0)
+    cut = float(order[int(np.argmax(gaps))] + gaps.max() / 2.0)
+    shifted = np.mod(ys - cut + 180.0, 360.0) - 180.0
+    counts, xEdges, yEdges = np.histogram2d(xs, shifted, bins=[int(xBins), int(yBins)])
+    flat = int(np.argmax(counts))
+    ix, iy = np.unravel_index(flat, counts.shape)
+    xLo, xHi = float(xEdges[ix]), float(xEdges[ix + 1])
+    yLo, yHi = float(yEdges[iy]), float(yEdges[iy + 1])
+    xIn = (xs >= xLo) & (xs <= xHi if ix == len(xEdges) - 2 else xs < xHi)
+    yIn = (shifted >= yLo) & (shifted <= yHi if iy == len(yEdges) - 2 else shifted < yHi)
+    members = np.flatnonzero(xIn & yIn)
+    if len(members) == 0:
+        raise ValueError("the densest grid cell is empty")
+    meanX = float(xs[members].mean())
+    meanShift = float(shifted[members].mean())
+    dx = (xs[members] - meanX) / max(xHi - xLo, 1e-8)
+    dy = (shifted[members] - meanShift) / max(yHi - yLo, 1e-8)
+    bestLocal = int(np.argmin(dx * dx + dy * dy))
+    best = int(members[bestLocal])
+    row = work.iloc[best]
+    return {
+        "frame": int(row["frame"]),
+        "x": float(row[x]),
+        "y": float(row[y]),
+        "nInCell": int(len(members)),
+        "cellCount": int(counts[ix, iy]),
+        "xBin": (xLo, xHi),
+        "yShiftBin": (yLo, yHi),
+        "shiftCut": cut,
+        "counts": counts,
+        "xEdges": xEdges,
+        "yEdges": yEdges,
+        "shifted": shifted,
+    }
 
 
 def _pairwiseRmsd(poses: np.ndarray) -> np.ndarray:
