@@ -34,6 +34,12 @@ proc Mol {args} {
     switch -exact -- $cmd {
         on  { _molSet $rest on }
         off { _molSet $rest off }
+        d - display - drawn { _molDisplay $rest }
+        a - active { _molActive $rest }
+        f - fixed { _molFixed $rest }
+        t - top { _molTop $rest }
+        play { _molPlay $rest }
+        status - list { _molStatus $rest }
         default {
             puts "Mol: unknown command '$cmd'. Type: Mol help"
         }
@@ -60,15 +66,25 @@ Examples:
   Rep delete -sel "resname LI" -style Licorice -color red
   Rep hide
   Rep show -mol top
+
+Rep show/hide affects representation rows only.
+For molecule-level VMD toggles (A, D, F, T), use Mol.
 }
 }
 
 proc _molHelp {} {
     puts {
-Mol — turn molecules on or off
+Mol — molecule-level controls (VMD T/A/D/F)
 
   Mol on  [-mol all|top|id]
   Mol off [-mol all|top|id]
+  Mol d on|off [-mol all|top|id]     ;# D column: displayed
+  Mol a on|off [-mol all|top|id]     ;# A column: active for analysis
+  Mol f on|off [-mol all|top|id]     ;# F column: fixed during mouse moves
+  Mol t -mol <id|top>                ;# T column: set top molecule
+  Mol play on [-dwell <ms>] [-frames 0|1] [-framems <ms>] [-mol all|id|{list}]
+  Mol play off
+  Mol status [-mol all|top|id]       ;# print T/A/D/F per molecule
   Mol help
 
 -mol defaults to all open molecules.
@@ -77,6 +93,13 @@ Examples:
   Mol off
   Mol on -mol top
   Mol on -mol 2
+  Mol d off -mol all
+  Mol a on -mol 2
+  Mol f on -mol top
+  Mol t -mol 2
+  Mol play on -dwell 1500 -mol {0 2 5}
+  Mol play off
+  Mol status
 }
 }
 
@@ -121,6 +144,21 @@ proc _repMolList {mol} {
         error "Rep: no molecule $mol"
     }
     return [list $mol]
+}
+
+proc _molBool {value} {
+    set key [string tolower [string trim $value]]
+    if {$key in {1 on yes true}} {
+        return 1
+    }
+    if {$key in {0 off no false}} {
+        return 0
+    }
+    error "Mol: expected on/off, got '$value'"
+}
+
+proc _molStateLabel {value} {
+    return [expr {$value ? "on" : "off"}]
 }
 
 proc _repStyle {style} {
@@ -190,8 +228,11 @@ proc _repAdd {argv} {
 
 proc _repMatches {molid index sel style color} {
     set curSel [string trim [lindex [molinfo $molid get selection] $index]]
-    if {$sel ne "" && $curSel ne [string trim $sel]} {
-        return 0
+    if {$sel ne ""} {
+        set wantSel [string trim $sel]
+        if {$curSel ne $wantSel && ![_repSameSelection $molid $curSel $wantSel]} {
+            return 0
+        }
     }
     if {$style ne ""} {
         set curRep [lindex [molinfo $molid get rep] $index]
@@ -206,6 +247,21 @@ proc _repMatches {molid index sel style color} {
         }
     }
     return 1
+}
+
+proc _repSameSelection {molid selA selB} {
+    if {[catch {atomselect $molid $selA} aSel]} {
+        return 0
+    }
+    if {[catch {atomselect $molid $selB} bSel]} {
+        $aSel delete
+        return 0
+    }
+    set aIdx [lsort -integer -unique [$aSel get index]]
+    set bIdx [lsort -integer -unique [$bSel get index]]
+    $aSel delete
+    $bSel delete
+    return [expr {$aIdx eq $bIdx}]
 }
 
 proc _repDelete {argv} {
@@ -259,6 +315,226 @@ proc _molSet {argv state} {
         mol $state $molid
     }
     puts "Mol: $state [llength $mols] molecule(s)"
+}
+
+proc _molDisplay {argv} {
+    if {[llength $argv] == 0} {
+        error "Mol d: use on|off. Type: Mol help"
+    }
+    set state [_molBool [lindex $argv 0]]
+    set rest [lrange $argv 1 end]
+    array set opt [_repArgs $rest {mol} {mol all}]
+    set mols [_repMolList $opt(mol)]
+    foreach molid $mols {
+        molinfo $molid set drawn $state
+    }
+    puts "Mol: display [_molStateLabel $state] for [llength $mols] molecule(s)"
+}
+
+proc _molActive {argv} {
+    if {[llength $argv] == 0} {
+        error "Mol a: use on|off. Type: Mol help"
+    }
+    set state [_molBool [lindex $argv 0]]
+    set rest [lrange $argv 1 end]
+    array set opt [_repArgs $rest {mol} {mol all}]
+    set mols [_repMolList $opt(mol)]
+    foreach molid $mols {
+        molinfo $molid set active $state
+    }
+    puts "Mol: active [_molStateLabel $state] for [llength $mols] molecule(s)"
+}
+
+proc _molFixed {argv} {
+    if {[llength $argv] == 0} {
+        error "Mol f: use on|off. Type: Mol help"
+    }
+    set state [_molBool [lindex $argv 0]]
+    set rest [lrange $argv 1 end]
+    array set opt [_repArgs $rest {mol} {mol all}]
+    set mols [_repMolList $opt(mol)]
+    foreach molid $mols {
+        molinfo $molid set fixed $state
+    }
+    puts "Mol: fixed [_molStateLabel $state] for [llength $mols] molecule(s)"
+}
+
+proc _molTop {argv} {
+    array set opt [_repArgs $argv {mol} {mol top}]
+    if {[info exists opt(_help)]} { return }
+    set mols [_repMolList $opt(mol)]
+    if {[llength $mols] != 1} {
+        error "Mol t: set one molecule at a time, e.g. Mol t -mol 2"
+    }
+    set molid [lindex $mols 0]
+    mol top $molid
+    puts "Mol: top molecule is $molid"
+}
+
+proc _molStatus {argv} {
+    array set opt [_repArgs $argv {mol} {mol all}]
+    if {[info exists opt(_help)]} { return }
+    set mols [_repMolList $opt(mol)]
+    if {[llength $mols] == 0} {
+        puts "Mol: no molecules loaded"
+        return
+    }
+    set top [molinfo top]
+    puts "Mol status  (T top, A active, D displayed, F fixed)"
+    foreach molid $mols {
+        set t [expr {$molid == $top ? "T" : "-"}]
+        set a [expr {[molinfo $molid get active] ? "A" : "-"}]
+        set d [expr {[molinfo $molid get drawn] ? "D" : "-"}]
+        set f [expr {[molinfo $molid get fixed] ? "F" : "-"}]
+        set name [molinfo $molid get name]
+        puts [format "  mol %-4s  %s%s%s%s  %s" $molid $t $a $d $f $name]
+    }
+}
+
+proc _molPlay {argv} {
+    if {[llength $argv] == 0 || [lindex $argv 0] in {help -h --help}} {
+        _molPlayHelp
+        return
+    }
+    set cmd [lindex $argv 0]
+    set rest [lrange $argv 1 end]
+    switch -exact -- $cmd {
+        on {
+            _molPlayStart $rest
+        }
+        off -
+        stop {
+            _molPlayCancel
+            puts "Mol play: off"
+        }
+        default {
+            puts "Mol play: unknown command '$cmd'. Use: Mol play on|off"
+        }
+    }
+}
+
+proc _molPlayHelp {} {
+    puts {
+Mol play — show one molecule at a time. All others are off.
+
+  Mol play on [-dwell <ms>] [-frames 0|1] [-framems <ms>] [-mol all|<id>|<list>]
+  Mol play off
+
+-dwell   milliseconds to hold a still molecule (default 800)
+-frames  1 = step through trajectory frames before the next molecule
+-framems milliseconds between frames (default 120)
+-mol     all (default), one id, or a list such as {0 2 5}
+}
+}
+
+proc _molPlayArgs {argv} {
+    array set opt {
+        dwell 800
+        frames 0
+        framems 120
+        mol all
+    }
+    set n [llength $argv]
+    for {set i 0} {$i < $n} {incr i} {
+        set tok [lindex $argv $i]
+        if {![string match -* $tok]} {
+            error "Mol play: unexpected '$tok'. Type: Mol help"
+        }
+        set name [string range $tok 1 end]
+        if {$name in {h help -help}} {
+            _molPlayHelp
+            set opt(_help) 1
+            return [array get opt]
+        }
+        if {$name ni {dwell frames framems mol}} {
+            error "Mol play: unknown option -$name"
+        }
+        incr i
+        if {$i >= $n} {
+            error "Mol play: -$name needs a value"
+        }
+        set opt($name) [lindex $argv $i]
+    }
+    return [array get opt]
+}
+
+proc _molPlayMolList {mol} {
+    if {$mol eq "all"} {
+        return [molinfo list]
+    }
+    if {[llength $mol] > 1} {
+        return $mol
+    }
+    if {[catch {molinfo $mol get id}]} {
+        error "Mol play: no molecule $mol"
+    }
+    return [list $mol]
+}
+
+proc _molPlayCancel {} {
+    set ::_molPlayStop 1
+    after cancel _molPlayNextMol
+    after cancel _molPlayNextFrame
+}
+
+proc _molPlayStart {argv} {
+    _molPlayCancel
+    array set opt [_molPlayArgs $argv]
+    if {[info exists opt(_help)]} { return }
+    set mols [_molPlayMolList $opt(mol)]
+    if {[llength $mols] == 0} {
+        puts "Mol play: no molecules loaded"
+        return
+    }
+    set ::_molPlayStop 0
+    set ::_molPlayMols $mols
+    set ::_molPlayIndex 0
+    set ::_molPlayDwell $opt(dwell)
+    set ::_molPlayFrames $opt(frames)
+    set ::_molPlayFrameMs $opt(framems)
+    foreach molid [molinfo list] {
+        mol off $molid
+    }
+    puts "Mol play: [llength $mols] molecule(s), one at a time"
+    _molPlayNextMol
+}
+
+proc _molPlayNextMol {} {
+    if {$::_molPlayStop} { return }
+    if {$::_molPlayIndex >= [llength $::_molPlayMols]} {
+        puts "Mol play: done"
+        return
+    }
+    foreach molid $::_molPlayMols {
+        mol off $molid
+    }
+    set molid [lindex $::_molPlayMols $::_molPlayIndex]
+    incr ::_molPlayIndex
+    mol on $molid
+    mol top $molid
+    set name [molinfo $molid get name]
+    set nframes [molinfo $molid get numframes]
+    puts "Mol play: molecule $molid  $name  ($nframes frame(s))"
+    if {$::_molPlayFrames && $nframes > 1} {
+        set ::_molPlayFrame 0
+        set ::_molPlayFrameCount $nframes
+        set ::_molPlayFrameMol $molid
+        animate goto 0
+        after $::_molPlayFrameMs _molPlayNextFrame
+    } else {
+        after $::_molPlayDwell _molPlayNextMol
+    }
+}
+
+proc _molPlayNextFrame {} {
+    if {$::_molPlayStop} { return }
+    incr ::_molPlayFrame
+    if {$::_molPlayFrame >= $::_molPlayFrameCount} {
+        after $::_molPlayDwell _molPlayNextMol
+        return
+    }
+    animate goto $::_molPlayFrame
+    after $::_molPlayFrameMs _molPlayNextFrame
 }
 
 proc DrawCom {args} {

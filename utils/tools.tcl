@@ -3,7 +3,7 @@
 #   Tools
 #
 # A command file registers itself:
-#   ::myscripts::Register PlayMol "Show one molecule at a time"
+#   ::myscripts::Register Mol "Molecule controls and playback"
 
 namespace eval ::myscripts {
     variable _tools
