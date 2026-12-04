@@ -16,6 +16,7 @@ proc Rep {args} {
     switch -exact -- $cmd {
         add    { _repAdd $rest }
         delete { _repDelete $rest }
+        list   { _repList $rest }
         hide   { _repShowHide $rest off }
         show   { _repShowHide $rest on }
         default {
@@ -53,6 +54,7 @@ Rep — add, delete, show, or hide representations
   Rep add    -sel <text> -style <name> -color <name|id> [-mol all|top|id]
   Rep delete -sel <text> [-style <name>] [-color <name|id>] [-mol all|top|id]
   Rep delete -all 1 [-mol all|top|id]
+  Rep list   [-mol all|top|id]
   Rep hide   [-mol all|top|id]
   Rep show   [-mol all|top|id]
   Rep help
@@ -64,6 +66,7 @@ Rep — add, delete, show, or hide representations
 Examples:
   Rep add -sel "resname LI" -style Licorice -color red
   Rep delete -sel "resname LI" -style Licorice -color red
+  Rep list -mol all
   Rep hide
   Rep show -mol top
 
@@ -288,6 +291,33 @@ proc _repDelete {argv} {
         }
     }
     puts "Rep: deleted $removed representation(s)"
+    if {$removed == 0 && !$opt(all)} {
+        puts "Rep: no exact match found. Use 'Rep list -mol $opt(mol)' to inspect selections/styles."
+        puts "Rep: tip — if style text differs, try without -style:"
+        puts "  Rep delete -sel \"$opt(sel)\" -mol $opt(mol)"
+    }
+}
+
+proc _repList {argv} {
+    array set opt [_repArgs $argv {mol} {mol all}]
+    if {[info exists opt(_help)]} { return }
+    set mols [_repMolList $opt(mol)]
+    if {[llength $mols] == 0} {
+        puts "Rep: no molecules loaded"
+        return
+    }
+    foreach molid $mols {
+        set name [molinfo $molid get name]
+        set reps [molinfo $molid get rep]
+        set sels [molinfo $molid get selection]
+        set cols [molinfo $molid get color]
+        set nrep [llength $reps]
+        puts "Rep: molecule $molid  $name  ($nrep rep(s))"
+        for {set i 0} {$i < $nrep} {incr i} {
+            puts [format "  rep %-3d  style=%-28s color=%-12s sel=%s" \
+                $i [lindex $reps $i] [lindex $cols $i] [lindex $sels $i]]
+        }
+    }
 }
 
 proc _repShowHide {argv state} {
