@@ -308,11 +308,14 @@ proc _repList {argv} {
     }
     foreach molid $mols {
         set name [molinfo $molid get name]
+        set nrep [molinfo $molid get numreps]
+        puts "Rep: molecule $molid  $name  ($nrep rep(s))"
+        if {$nrep < 1} {
+            continue
+        }
         set reps [molinfo $molid get rep]
         set sels [molinfo $molid get selection]
         set cols [molinfo $molid get color]
-        set nrep [llength $reps]
-        puts "Rep: molecule $molid  $name  ($nrep rep(s))"
         for {set i 0} {$i < $nrep} {incr i} {
             puts [format "  rep %-3d  style=%-28s color=%-12s sel=%s" \
                 $i [lindex $reps $i] [lindex $cols $i] [lindex $sels $i]]
