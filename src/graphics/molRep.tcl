@@ -53,6 +53,8 @@ Rep — add, delete, show, or hide representations
 
   Rep add    -sel <text> -style <name> -color <name|id> [-mol all|top|id]
   Rep delete -sel <text> [-style <name>] [-color <name|id>] [-mol all|top|id]
+  Rep delete -style <name> [-mol all|top|id]
+  Rep delete -rep <index> [-mol all|top|id]
   Rep delete -all 1 [-mol all|top|id]
   Rep list   [-mol all|top|id]
   Rep hide   [-mol all|top|id]
@@ -62,10 +64,13 @@ Rep — add, delete, show, or hide representations
 -mol defaults to all open molecules.
 -style examples: Licorice, NewCartoon, VDW, Lines, CPK
 -color examples: red, green, cyan, or a ColorID number, or a method such as Name
+-rep is the 0-based representation row shown by Rep list / the VMD GUI
 
 Examples:
   Rep add -sel "resname LI" -style Licorice -color red
-  Rep delete -sel "resname LI" -style Licorice -color red
+  Rep delete -sel "not protein" -style Licorice
+  Rep delete -style Licorice -mol all
+  Rep delete -rep 1 -mol all
   Rep list -mol all
   Rep hide
   Rep show -mol top
@@ -229,23 +234,147 @@ proc _repAdd {argv} {
     }
 }
 
+proc _repInfo {molid} {
+    # Read rep/selection/color together. VMD can flatten multi-word styles
+    # (Licorice 0.3 10 10) into a flat token list; rebuild by known style names.
+    set nrep [molinfo $molid get numreps]
+    if {$nrep < 1} {
+        return {}
+    }
+    lassign [molinfo $molid get {rep selection color}] rawReps rawSels rawCols
+    set styles [_repSplitStyles $rawReps $nrep]
+    set sels [_repSplitSelections $rawSels $nrep]
+    set cols [_repSplitColors $rawCols $nrep]
+    set rows {}
+    for {set i 0} {$i < $nrep} {incr i} {
+        lappend rows [list $i [lindex $styles $i] [lindex $cols $i] [lindex $sels $i]]
+    }
+    return $rows
+}
+
+proc _repStyleNames {} {
+    return {
+        Licorice NewCartoon Cartoon VDW CPK Lines Points Tube Trace
+        Ribbon Beads QuickSurf MSMS Surf IsoSurface VolumeSlice
+        FieldLines Orbital DynamicBonds HBonds PaperChain Twister
+        Rings Polyhedra Dot
+    }
+}
+
+proc _repSplitStyles {raw nrep} {
+    if {[llength $raw] == $nrep} {
+        return $raw
+    }
+    # Flat token stream: NewCartoon 0.3 10 4.1 Licorice 0.3 10 10 ...
+    set names {}
+    foreach name [_repStyleNames] {
+        lappend names [string tolower $name]
+    }
+    set out {}
+    set cur {}
+    foreach tok $raw {
+        set key [string tolower $tok]
+        if {$key in $names} {
+            if {[llength $cur]} {
+                lappend out [join $cur]
+            }
+            set cur [list $tok]
+        } else {
+            if {[llength $cur] == 0} {
+                set cur [list $tok]
+            } else {
+                lappend cur $tok
+            }
+        }
+    }
+    if {[llength $cur]} {
+        lappend out [join $cur]
+    }
+    while {[llength $out] < $nrep} {
+        lappend out {}
+    }
+    return [lrange $out 0 [expr {$nrep - 1}]]
+}
+
+proc _repSplitSelections {raw nrep} {
+    if {[llength $raw] == $nrep} {
+        return $raw
+    }
+    # Common flat case: protein not protein  ->  {protein} {not protein}
+    if {$nrep == 2 && [llength $raw] == 3 \
+            && [string tolower [lindex $raw 1]] eq "not"} {
+        return [list [lindex $raw 0] "[lindex $raw 1] [lindex $raw 2]"]
+    }
+    if {[llength $raw] > $nrep} {
+        # Last rep gets the leftover words (best-effort).
+        set out [lrange $raw 0 [expr {$nrep - 2}]]
+        lappend out [join [lrange $raw [expr {$nrep - 1}] end]]
+        return $out
+    }
+    while {[llength $raw] < $nrep} {
+        lappend raw {}
+    }
+    return $raw
+}
+
+proc _repSplitColors {raw nrep} {
+    if {[llength $raw] == $nrep} {
+        return $raw
+    }
+    set out {}
+    set i 0
+    set n [llength $raw]
+    while {$i < $n && [llength $out] < $nrep} {
+        set tok [lindex $raw $i]
+        if {[string equal -nocase $tok ColorID] && ($i + 1) < $n} {
+            lappend out "ColorID [lindex $raw [expr {$i + 1}]]"
+            incr i 2
+        } else {
+            lappend out $tok
+            incr i
+        }
+    }
+    while {[llength $out] < $nrep} {
+        lappend out {}
+    }
+    return [lrange $out 0 [expr {$nrep - 1}]]
+}
+
+proc _repStyleName {styleText} {
+    return [lindex [string trim $styleText] 0]
+}
+
 proc _repMatches {molid index sel style color} {
-    set curSel [string trim [lindex [molinfo $molid get selection] $index]]
+    set info [_repInfo $molid]
+    if {$index < 0 || $index >= [llength $info]} {
+        return 0
+    }
+    lassign [lindex $info $index] _ curRep curColor curSel
+    set curSel [string trim $curSel]
     if {$sel ne ""} {
         set wantSel [string trim $sel]
+        if {$curSel eq ""} {
+            # Empty VMD selection string means "all"
+            set curSel all
+        }
         if {$curSel ne $wantSel && ![_repSameSelection $molid $curSel $wantSel]} {
             return 0
         }
     }
     if {$style ne ""} {
-        set curRep [lindex [molinfo $molid get rep] $index]
-        if {![string match -nocase "[_repStyle $style]*" $curRep]} {
+        set want [_repStyle $style]
+        set have [_repStyleName $curRep]
+        if {$have eq ""} {
+            return 0
+        }
+        if {![string equal -nocase $want $have] \
+                && ![string match -nocase "${want}*" [string trim $curRep]]} {
             return 0
         }
     }
     if {$color ne ""} {
-        set curColor [lindex [molinfo $molid get color] $index]
-        if {![string equal -nocase $curColor [join [_repColor $color]]]} {
+        set wantColor [join [_repColor $color]]
+        if {![string equal -nocase [string trim $curColor] $wantColor]} {
             return 0
         }
     }
@@ -253,6 +382,8 @@ proc _repMatches {molid index sel style color} {
 }
 
 proc _repSameSelection {molid selA selB} {
+    if {$selA eq ""} { set selA all }
+    if {$selB eq ""} { set selB all }
     if {[catch {atomselect $molid $selA} aSel]} {
         return 0
     }
@@ -268,23 +399,35 @@ proc _repSameSelection {molid selA selB} {
 }
 
 proc _repDelete {argv} {
-    array set opt [_repArgs $argv {sel style color mol all} {
+    array set opt [_repArgs $argv {sel style color mol all rep} {
         sel {}
         style {}
         color {}
         mol all
         all 0
+        rep {}
     }]
     if {[info exists opt(_help)]} { return }
-    if {$opt(sel) eq "" && !$opt(all)} {
-        error "Rep delete: give -sel, or -all 1. Type: Rep help"
+    if {$opt(sel) eq "" && $opt(style) eq "" && $opt(rep) eq "" && !$opt(all)} {
+        error "Rep delete: give -sel, -style, -rep, or -all 1. Type: Rep help"
     }
     set mols [_repMolList $opt(mol)]
     set removed 0
     foreach molid $mols {
         set nrep [molinfo $molid get numreps]
         for {set i [expr {$nrep - 1}]} {$i >= 0} {incr i -1} {
-            if {$opt(all) || [_repMatches $molid $i $opt(sel) $opt(style) $opt(color)]} {
+            set hit 0
+            if {$opt(all)} {
+                set hit 1
+            } elseif {$opt(rep) ne ""} {
+                if {![string is integer -strict $opt(rep)]} {
+                    error "Rep delete: -rep must be an integer index"
+                }
+                set hit [expr {$i == int($opt(rep))}]
+            } else {
+                set hit [_repMatches $molid $i $opt(sel) $opt(style) $opt(color)]
+            }
+            if {$hit} {
                 mol delrep $i $molid
                 incr removed
             }
@@ -292,9 +435,10 @@ proc _repDelete {argv} {
     }
     puts "Rep: deleted $removed representation(s)"
     if {$removed == 0 && !$opt(all)} {
-        puts "Rep: no exact match found. Use 'Rep list -mol $opt(mol)' to inspect selections/styles."
-        puts "Rep: tip — if style text differs, try without -style:"
-        puts "  Rep delete -sel \"$opt(sel)\" -mol $opt(mol)"
+        puts "Rep: no match found. Inspect with: Rep list -mol $opt(mol)"
+        puts "Rep: reliable options when VMD hides the selection text:"
+        puts "  Rep delete -style Licorice -mol all"
+        puts "  Rep delete -rep 1 -mol all"
     }
 }
 
@@ -308,17 +452,15 @@ proc _repList {argv} {
     }
     foreach molid $mols {
         set name [molinfo $molid get name]
-        set nrep [molinfo $molid get numreps]
-        puts "Rep: molecule $molid  $name  ($nrep rep(s))"
-        if {$nrep < 1} {
-            continue
-        }
-        set reps [molinfo $molid get rep]
-        set sels [molinfo $molid get selection]
-        set cols [molinfo $molid get color]
-        for {set i 0} {$i < $nrep} {incr i} {
+        set rows [_repInfo $molid]
+        puts "Rep: molecule $molid  $name  ([llength $rows] rep(s))"
+        foreach row $rows {
+            lassign $row i style color sel
+            if {$style eq ""} { set style "(empty)" }
+            if {$color eq ""} { set color "(empty)" }
+            if {$sel eq ""} { set sel "(empty/all)" }
             puts [format "  rep %-3d  style=%-28s color=%-12s sel=%s" \
-                $i [lindex $reps $i] [lindex $cols $i] [lindex $sels $i]]
+                $i $style $color $sel]
         }
     }
 }
